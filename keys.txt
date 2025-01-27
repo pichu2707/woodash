@@ -1,0 +1,2 @@
+Clave cliente: ck_8c0b3f85c95ec7bff2290ae1f67fef257177a855
+Clave secreta de cliente: cs_5d63085325f7cdb40d5ddabccf8a1836b2a0ee50
