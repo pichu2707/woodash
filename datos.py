@@ -1,214 +1,181 @@
 import flet as ft
 from woocommerce import API
-from requests.exceptions import HTTPError
-from filter_date import DatePickerField
+import datetime
 
-class InputData(ft.Column):
+class InputData(ft.UserControl):
     def __init__(self, page):
         super().__init__()
         self.page = page
-        self.spacing=5
-        self.alignment = ft.MainAxisAlignment.START
+        self.wcapi = None
+        self.data_table = None
+        print("✅ InputData ha sido inicializado correctamente")
 
-        self.name = "Introduce los datos de conexión de WooCommerce"
-        self.value=None
-        self.url = None
-        self.consumer_key = None
-        self.consumer_secret = None
-        self.on_change = None
-
-        self.text_label = ft.Text(
-            self.name,
-            color="#717171",
-            size=18,
-            weight=ft.FontWeight.BOLD,
-        )
-
+    def build(self):
         self.text_field_url = ft.TextField(
             hint_text="URL de la tienda",
-            read_only=False,
             border_radius=ft.border_radius.all(15),
             content_padding=ft.padding.symmetric(horizontal=20, vertical=15),
-            bgcolor="#F11F11",
-            border_color="#E0E0E0",
-            border_width=0.5,
-            on_click=self.on_change,
         )
 
         self.text_field_consumer_key = ft.TextField(
+            hint_text="API Key de WooCommerce",
             password=True,
             can_reveal_password=True,
-            hint_text="API key de la tienda",
-            read_only=False,
             border_radius=ft.border_radius.all(15),
             content_padding=ft.padding.symmetric(horizontal=20, vertical=15),
-            bgcolor="#F11F11",
-            border_color="#E0E0E0",
-            border_width=0.5,
-            on_click=self.on_change,
         )
 
         self.text_field_consumer_secret = ft.TextField(
+            hint_text="Secret Key de WooCommerce",
             password=True,
             can_reveal_password=True,
-            hint_text="Secret key de la tienda",
-            read_only=False,
             border_radius=ft.border_radius.all(15),
             content_padding=ft.padding.symmetric(horizontal=20, vertical=15),
-            bgcolor="#F11F11",
-            border_color="#E0E0E0",
-            border_width=0.5,
-            on_click=self.on_change,
         )
 
         self.button = ft.ElevatedButton(
             "Conectar",
             on_click=self.buttonClick,
-            bgcolor="#F11F11",
+            style=ft.ButtonStyle(
+                color={ft.MaterialState.DEFAULT: "white"},
+                bgcolor={ft.MaterialState.DEFAULT: "blue"},
+            ),
         )
 
+        # Product filter dropdown
+        self.product_filter = ft.Dropdown(
+            label="Filtrar por producto padre",
+            options=[],
+            visible=False,
+            on_change=self.filter_products
+        )
 
-        self.controls = [
-            self.text_label,
-            self.text_field_url,
-            self.text_field_consumer_key,
-            self.text_field_consumer_secret,
-            self.button,
-        ]
-
-    def configWcapi(self):
-        if not self.url or not self.consumer_key or not self.consumer_secret:
-            print("Error: Debes introducir los datos de conexión")
-            return None
-        try:
-            wcapi = API(
-                url=self.url,
-                consumer_key=self.consumer_key,
-                consumer_secret=self.consumer_secret,
-                version="wc/v3",
-                timeout=10 #Tiempo de espera para evitar bloqueos
-            )
-            return wcapi
-        except Exception as e:
-            print(f"Error: configurando la API de Woocommerce: {str(e)}")
-            return None
-    
-    def filter_data_by_date(self ):#date
-        wcapi = self.configWcapi()
-        if wcapi is None:
-            print("Error: No se ha podido configurar la API de WooCommerce")
-            return 
-        #Configurar la API de Woocommerce
-        pedidos = self.obtener_ventas(wcapi)#date
-        #Actualizar la UI con los pedidos filtrados
-        self.actualizarTabla(pedidos)
-
-    def obtener_ventas(self, wcapi ):#date
-        if wcapi is None:
-            print("Error: No se ha podido configurar la API de WooCommerce")
-            return []
-        try:
-            pedidos = wcapi.get("orders", params={
-                "status": "completed",
-                "date":"1-1-2025" #date
-            }).json()
-            if isinstance(pedidos, dict) and pedidos.get("code") == "woocommerce_rest_cannot_view":
-                print(f"Error: {pedidos['message']} (Código: {pedidos['data']['status']})")
-            return pedidos
-        except HTTPError as e:
-            print(f"Error al obtener pedidos {e}")
-            return []
-        except AttributeError as e:
-            print(f"Error inesperado: {e}")
-            return []
-    
-    # def create_table(self):
-    #     self.tabla = ft.DataTable(
-    #         columns=[
-    #             ft.DataColumn(ft.Text("ID Pedido")),
-    #             ft.DataColumn(ft.Text("date_created")),
-    #             ft.DataColumn(ft.Text("total")),
-    #             ft.DataColumn(ft.Text("Productos")),
-    #         ],
-    #         rows=[]
-    #     )
-    #     return self.tabla
-
-    def create_table(self):
-        self.tabla = ft.DataTable(
+        # Data table
+        self.data_table = ft.DataTable(
             columns=[
-                ft.DataColumn(label="ID Pedido"),
-                ft.DataColumn(label="Fecha Creación"),
-                ft.DataColumn(label="Total"),
-                ft.DataColumn(label="Productos"),
+                ft.DataColumn(ft.Text("ID")),
+                ft.DataColumn(ft.Text("Producto")),
+                ft.DataColumn(ft.Text("Tipo")),
+                ft.DataColumn(ft.Text("Precio")),
+                ft.DataColumn(ft.Text("Fecha")),
             ],
-            rows=[]
+            rows=[],
+            visible=False
         )
-        return self.tabla
 
-    # def actualizarTabla(self):
-    #     if self.url and self.consumer_key and self.consumer_secret:
-    #         wcapi = self.configWcapi()
-    #         if wcapi:
-    #             tabla = self.create_table()
-    #             ventas = self.obtener_ventas(wcapi, self.filter_data_by_date)
-    #             tabla.rows.clear()
-    #             for venta in ventas:
-    #                 for item in venta.get('line_items', []):
-    #                     print(f"item: {item}")
-    #                     tabla.rows.append(
-    #                         ft.DataRow([
-    #                             ft.DataCell(ft.Text(str(venta['id']))),
-    #                             ft.DataCell(ft.Text(venta['date_created'])),
-    #                             ft.DataCell(ft.Text(f"{venta['total']} €")),
-    #                             ft.DataCell(ft.Text(f"{item['name']}"))
-    #                         ])
-    #                     )
-    #             self.page.update()
-    #     return tabla
-
-    def actualizarTabla(self):
-        if not (self.url and self.consumer_key and self.consumer_secret):
-            print("Error: Datos de conexión incompletos.")
-            return
-        wcapi = self.configWcapi()
-        if not wcapi:
-            print("Error: No se pudo configurar la API de WooCommerce.")
-            return
-        ventas = self.obtener_ventas(wcapi)
-        if not ventas:
-            print("Error: No se pudieron obtener datos o datos vacíos.")
-            return
-        tabla = self.create_table()
-        for venta in ventas:
-            productos = ", ".join([item['name'] for item in venta.get('line_items', [])])
-            tabla.rows.append(
-                ft.DataRow([
-                    ft.DataCell(ft.Text(str(venta['id']))),
-                    ft.DataCell(ft.Text(venta['date_created'])),
-                    ft.DataCell(ft.Text(f"{venta['total']} €")),
-                    ft.DataCell(ft.Text(productos))
-                ])
-            )
-        self.page.add(tabla)
-        self.page.update()
-
+        return ft.Column(
+            controls=[
+                self.text_field_url,
+                self.text_field_consumer_key,
+                self.text_field_consumer_secret,
+                self.button,
+                self.product_filter,
+                self.data_table,
+            ],
+            spacing=10,
+        )
 
     def buttonClick(self, e):
-        self.url = self.text_field_url.value
-        self.consumer_key = self.text_field_consumer_key.value
-        self.consumer_secret = self.text_field_consumer_secret.value
-        if not self.url or not self.consumer_key or not self.consumer_secret:
-            print("Error: Debes introducir los datos de conexión")
+        url = self.text_field_url.value
+        consumer_key = self.text_field_consumer_key.value
+        consumer_secret = self.text_field_consumer_secret.value
+
+        if not url or not consumer_key or not consumer_secret:
+            print("⚠️ Error: Debes introducir los datos de conexión")
+            self.page.show_snack_bar(
+                ft.SnackBar(content=ft.Text("Por favor, completa todos los campos"))
+            )
             return
-        self.actualizarTabla()
 
+        try:
+            self.wcapi = API(
+                url=url,
+                consumer_key=consumer_key,
+                consumer_secret=consumer_secret,
+                version="wc/v3"
+            )
+            
+            # Test connection
+            response = self.wcapi.get("products")
+            if response.status_code == 200:
+                print("✅ Conexión exitosa con WooCommerce")
+                self.page.show_snack_bar(
+                    ft.SnackBar(content=ft.Text("Conexión exitosa!"))
+                )
+                self.load_parent_products()
+                self.product_filter.visible = True
+                self.data_table.visible = True
+                self.update()
+            else:
+                raise Exception(f"Error de conexión: {response.status_code}")
+                
+        except Exception as e:
+            print(f"⚠️ Error de conexión: {str(e)}")
+            self.page.show_snack_bar(
+                ft.SnackBar(content=ft.Text(f"Error de conexión: {str(e)}"))
+            )
 
-def main(page: ft.Page):
-    page.title="Datos de conexión"
-    app = InputData(page)
+    def load_parent_products(self):
+        """Cargar productos padre para el filtro"""
+        if self.wcapi:
+            response = self.wcapi.get("products", params={"parent": 0})
+            if response.status_code == 200:
+                products = response.json()
+                self.product_filter.options = [
+                    ft.dropdown.Option("todos", "Todos los productos")
+                ] + [
+                    ft.dropdown.Option(str(product["id"]), product["name"])
+                    for product in products
+                ]
+                self.update()
 
-    page.add(app)
+    def filter_products(self, e):
+        """Filtrar productos por producto padre"""
+        if self.wcapi and hasattr(self, 'current_start_date') and hasattr(self, 'current_end_date'):
+            self.actualizarTabla(self.current_start_date, self.current_end_date)
 
+    def actualizarTabla(self, start_date, end_date):
+        """Actualizar tabla con productos filtrados por fecha"""
+        if not self.wcapi:
+            print("⚠️ No hay conexión con WooCommerce")
+            return
 
-ft.app(target=main)
+        self.current_start_date = start_date
+        self.current_end_date = end_date
+
+        # Parámetros de filtrado
+        params = {
+            "after": f"{start_date}T00:00:00",
+            "before": f"{end_date}T23:59:59",
+            "per_page": 100
+        }
+
+        # Agregar filtro de producto padre si está seleccionado
+        if self.product_filter.value and self.product_filter.value != "todos":
+            params["parent"] = self.product_filter.value
+
+        try:
+            response = self.wcapi.get("products", params=params)
+            if response.status_code == 200:
+                products = response.json()
+                
+                # Actualizar tabla
+                self.data_table.rows = []
+                for product in products:
+                    self.data_table.rows.append(
+                        ft.DataRow(
+                            cells=[
+                                ft.DataCell(ft.Text(str(product["id"]))),
+                                ft.DataCell(ft.Text(product["name"])),
+                                ft.DataCell(ft.Text(product["type"])),
+                                ft.DataCell(ft.Text(product["price"])),
+                                ft.DataCell(ft.Text(product["date_created"].split("T")[0])),
+                            ]
+                        )
+                    )
+                self.update()
+                print(f"✅ Tabla actualizada con {len(products)} productos")
+            else:
+                print(f"⚠️ Error al obtener productos: {response.status_code}")
+        except Exception as e:
+            print(f"⚠️ Error: {str(e)}")
