@@ -140,6 +140,50 @@ LOGIN_CONNECTING = "Conectando…"
 LOGIN_URL_INVALID = "La URL debe empezar por https:// o http://"
 
 # =============================================================================
+# OrdersPage  (/orders)
+# =============================================================================
+
+ORDERS_TITLE = "Pedidos por Estado"
+ORDERS_TOOLTIP_DASHBOARD = "Dashboard"
+ORDERS_TOOLTIP_DATA = "Ver Productos"
+ORDERS_TOOLTIP_ANALYTICS = "Ver Análisis"
+
+# KPI estados
+ORDERS_STATUS_ALL = "Todos"
+ORDERS_STATUS_COMPLETED = "Completados"
+ORDERS_STATUS_PROCESSING = "En proceso"
+ORDERS_STATUS_PENDING = "Pendientes"
+ORDERS_STATUS_REFUNDED = "Devueltos"
+ORDERS_STATUS_CANCELLED = "Cancelados"
+ORDERS_STATUS_ON_HOLD = "En espera"
+ORDERS_STATUS_FAILED = "Fallidos"
+
+ORDERS_KPI_ORDERS = "pedidos"
+ORDERS_KPI_REVENUE = "en ventas"
+
+# Gráficos
+ORDERS_CHART_BY_STATUS = "Pedidos por estado"
+ORDERS_CHART_PRODUCTS_BY_STATUS = "Productos más vendidos por estado"
+ORDERS_CHART_REVENUE_BY_STATUS = "Ingresos por estado"
+
+# Filtros
+ORDERS_FILTER_STATUS = "Estado de pedido"
+ORDERS_FILTER_PRODUCT = "Producto"
+ORDERS_FILTER_ALL_PRODUCTS = "Todos los productos"
+
+# Tabla
+ORDERS_TABLE_EMPTY = "No hay pedidos para los filtros seleccionados."
+ORDERS_TABLE_COL_ID = "ID"
+ORDERS_TABLE_COL_CLIENT = "Cliente"
+ORDERS_TABLE_COL_STATUS = "Estado"
+ORDERS_TABLE_COL_TOTAL = "Total"
+ORDERS_TABLE_COL_DATE = "Fecha"
+ORDERS_TABLE_COL_PRODUCTS = "Productos"
+
+# Dashboard bloque estados
+DASHBOARD_ORDERS_BY_STATUS = "Resumen por estado"
+
+# =============================================================================
 # Errores genéricos
 # =============================================================================
 

@@ -89,6 +89,13 @@ class DataPage(ft.View):
                         ft.Row(
                             controls=[
                                 ft.IconButton(
+                                    icon=ft.Icons.RECEIPT_LONG,
+                                    tooltip="Pedidos por estado",
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/orders")
+                                    ),
+                                ),
+                                ft.IconButton(
                                     icon=ft.Icons.ANALYTICS,
                                     tooltip=DATA_TOOLTIP_ANALYTICS,
                                     on_click=lambda _: asyncio.create_task(

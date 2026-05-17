@@ -84,6 +84,13 @@ class AnalyticsPage(ft.View):
                                     ),
                                 ),
                                 ft.IconButton(
+                                    icon=ft.Icons.RECEIPT_LONG,
+                                    tooltip="Pedidos por estado",
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/orders")
+                                    ),
+                                ),
+                                ft.IconButton(
                                     icon=ft.Icons.DASHBOARD,
                                     tooltip="Dashboard",
                                     on_click=lambda _: asyncio.create_task(

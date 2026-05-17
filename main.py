@@ -23,6 +23,7 @@ from pages.analytics_page import AnalyticsPage
 from pages.dashboard_page import DashboardPage
 from pages.data_page import DataPage
 from pages.login_page import LoginPage
+from pages.orders_page import OrdersPage
 from services.app_state import AppState
 
 load_dotenv()
@@ -84,6 +85,8 @@ async def main(page: ft.Page) -> None:
             view = DataPage(page, file_picker=_file_picker)
         elif page.route == "/analytics":
             view = AnalyticsPage(page)
+        elif page.route == "/orders":
+            view = OrdersPage(page)
         else:
             view = LoginPage(page)
 

@@ -26,6 +26,7 @@ from i18n.es import (
     DASHBOARD_KPI_WEEK,
     DASHBOARD_LOADING,
     DASHBOARD_NO_SALES,
+    DASHBOARD_ORDERS_BY_STATUS,
     DASHBOARD_TITLE,
     DASHBOARD_TOOLTIP_ANALYTICS,
     DASHBOARD_TOOLTIP_DATA,
@@ -66,6 +67,13 @@ class DashboardPage(ft.View):
                                     tooltip=DASHBOARD_TOOLTIP_DATA,
                                     on_click=lambda _: asyncio.create_task(
                                         page.push_route("/data")
+                                    ),
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.RECEIPT_LONG,
+                                    tooltip="Pedidos por estado",
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/orders")
                                     ),
                                 ),
                                 ft.IconButton(
@@ -234,7 +242,7 @@ class DashboardPage(ft.View):
             last30: Pedidos de los últimos 30 días (para Top 5).
         """
         self._body.controls = [
-            # --- KPIs ---
+            # --- KPIs de ventas ---
             self._section_title("Resumen de ventas"),
             ft.Column(
                 controls=[
@@ -259,6 +267,9 @@ class DashboardPage(ft.View):
                 ],
                 spacing=8,
             ),
+            # --- Resumen por estado ---
+            self._section_title(DASHBOARD_ORDERS_BY_STATUS),
+            self._build_status_summary(last30),
             # --- Última venta ---
             self._section_title(DASHBOARD_KPI_LAST_SALE),
             self._build_last_sale(month),
@@ -267,6 +278,78 @@ class DashboardPage(ft.View):
             self._build_top5(last30),
         ]
         self.update()
+
+    def _build_status_summary(self, orders: list[dict]) -> ft.Container:
+        """
+        Resumen visual de pedidos agrupados por estado.
+
+        Muestra una fila compacta por estado con barra de color,
+        número de pedidos e importe total. Toca para ir a /orders.
+
+        Args:
+            orders: Lista de pedidos de los últimos 30 días.
+        """
+        _STATUS_META = {
+            "completed":  ("Completados",  ft.Colors.GREEN_500),
+            "processing": ("En proceso",   ft.Colors.BLUE_500),
+            "pending":    ("Pendientes",   ft.Colors.ORANGE_500),
+            "refunded":   ("Devueltos",    ft.Colors.RED_400),
+            "cancelled":  ("Cancelados",   ft.Colors.GREY_500),
+            "on-hold":    ("En espera",    ft.Colors.PURPLE_400),
+            "failed":     ("Fallidos",     ft.Colors.RED_700),
+        }
+
+        by_status: dict[str, list[dict]] = {}
+        for o in orders:
+            s = o.get("status", "unknown")
+            by_status.setdefault(s, []).append(o)
+
+        if not by_status:
+            return ft.Container(
+                content=ft.Text(DASHBOARD_NO_SALES, color=ft.Colors.GREY_500),
+                padding=16,
+            )
+
+        rows = []
+        for status, status_orders in sorted(by_status.items()):
+            label, color = _STATUS_META.get(status, (status.capitalize(), ft.Colors.GREY_500))
+            total = sum(float(o.get("total") or 0) for o in status_orders)
+            rows.append(
+                ft.Row(
+                    controls=[
+                        ft.Container(width=4, height=32, bgcolor=color, border_radius=2),
+                        ft.Text(label, size=12, expand=True, color=ft.Colors.GREY_700),
+                        ft.Text(
+                            f"{len(status_orders)} ped.",
+                            size=12,
+                            weight=ft.FontWeight.W_600,
+                            color=color,
+                            width=55,
+                        ),
+                        ft.Text(
+                            f"{total:,.0f} €",
+                            size=12,
+                            color=ft.Colors.GREY_600,
+                            width=70,
+                            text_align=ft.TextAlign.END,
+                        ),
+                    ],
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                )
+            )
+
+        return ft.Container(
+            content=ft.Column(controls=rows, spacing=6),
+            padding=14,
+            bgcolor=ft.Colors.WHITE,
+            border_radius=12,
+            shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.08, ft.Colors.BLACK)),
+            on_click=lambda _: asyncio.create_task(
+                self._pg.push_route("/orders")
+            ),
+            ink=True,
+        )
 
     def _build_last_sale(self, orders: list[dict]) -> ft.Container:
         """
