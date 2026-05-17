@@ -39,11 +39,13 @@ async def main(page: ft.Page) -> None:
     if _DEMO_MODE:
         AppState.activate_demo(page)
 
-    # FilePicker global — registrado una sola vez en el overlay de la página.
-    # DataPage lo recibe como referencia para evitar acumulación en el overlay
-    # al navegar varias veces a /data.
-    _file_picker = ft.FilePicker()
-    page.overlay.append(_file_picker)
+    # FilePicker global — solo en desktop/web. En el viewer móvil de Flet
+    # (flet run --android) no está soportado y se renderiza como
+    # "Unknown control", por lo que lo omitimos en mobile.
+    _file_picker: ft.FilePicker | None = None
+    if not page.platform.is_mobile():
+        _file_picker = ft.FilePicker()
+        page.overlay.append(_file_picker)
 
     _demo_landed = False
 

@@ -50,15 +50,15 @@ class DataPage(ft.View):
         _current_page: Página actual del paginador (0-indexed).
     """
 
-    def __init__(self, page: ft.Page, *, file_picker: ft.FilePicker) -> None:
+    def __init__(self, page: ft.Page, *, file_picker: ft.FilePicker | None) -> None:
         """
         Construye la vista de datos.
 
         Args:
             page: Instancia global de ``ft.Page``.
             file_picker: FilePicker registrado en ``page.overlay`` por ``main.py``.
-                         Se pasa como referencia para evitar acumular controles
-                         en el overlay cada vez que se navega a esta vista.
+                         ``None`` en el viewer móvil de Flet, donde FilePicker
+                         no está soportado. En ese caso el botón CSV queda oculto.
         """
         self._all_products: list[dict] = []
         self._current_page: int = 0
@@ -241,8 +241,9 @@ class DataPage(ft.View):
         """
         Construye el botón de exportar a CSV.
 
-        Returns:
-            ``ft.Row`` alineado a la derecha con el botón de exportación.
+        En el viewer móvil de Flet, FilePicker no está soportado,
+        por lo que el botón queda oculto (visible=False).
+        En desktop, web y APK compilado sí está disponible.
         """
         return ft.Row(
             controls=[
@@ -250,6 +251,7 @@ class DataPage(ft.View):
                     DATA_EXPORT_CSV_BUTTON,
                     icon=ft.Icons.DOWNLOAD,
                     on_click=self._export_csv,
+                    visible=self._file_picker is not None,
                 )
             ],
             alignment=ft.MainAxisAlignment.END,
@@ -463,9 +465,12 @@ class DataPage(ft.View):
         Exporta los productos visibles a CSV.
 
         En desktop abre un diálogo "Guardar como" y escribe el archivo.
-        En web y Android, ``save_file(src_bytes=...)`` dispara la descarga
-        directamente sin necesidad de escribir en el filesystem del dispositivo.
+        En web y APK compilado, ``save_file(src_bytes=...)`` dispara la descarga.
+        No disponible en el viewer móvil de Flet (file_picker es None).
         """
+        if self._file_picker is None:
+            return
+
         products = getattr(self, "_filtered_products", self._all_products)
         if not products:
             notify_error(self._pg, DATA_EMPTY)

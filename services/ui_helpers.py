@@ -1,12 +1,11 @@
 """
 Helpers de interfaz de usuario para WooDash.
 
-Centraliza los patrones repetitivos de UI que aparecen en todas las vistas:
-notificaciones de error, indicadores de carga y navegación con guardia.
-
-SnackBar en Flet 0.85:
-- behavior=FLOATING + margin para que aparezca abajo en móvil, no en el lateral.
-- page.show_dialog() es el método correcto para mostrarlo.
+SnackBar en Flet 0.85 + viewer móvil:
+- page.show_dialog() acumula en _dialogs y en el viewer Android se renderiza
+  como una columna lateral visible (bug del cliente mobile).
+- Solución: registrar UN SnackBar en page.overlay al inicio y reutilizarlo
+  cambiando su contenido y llamando a page.update() — mismo patrón que Flet < 0.80.
 """
 
 from __future__ import annotations
@@ -15,46 +14,53 @@ import asyncio
 
 import flet as ft
 
-_SNACK_MARGIN = ft.Margin(left=16, right=16, top=0, bottom=16)
+# Clave en page.session para el SnackBar global registrado en main.py
+_SNACK_SESSION_KEY = "_woodash_snackbar"
 
 
-def _snack(message: str, bgcolor: str, *, icon: str | None = None) -> ft.SnackBar:
-    """Construye un SnackBar flotante que aparece abajo en todas las plataformas."""
-    content: ft.Control
-    if icon:
-        content = ft.Row(
-            controls=[
-                ft.Icon(icon, color=ft.Colors.WHITE, size=18),
-                ft.Text(message, color=ft.Colors.WHITE, expand=True),
-            ],
-            spacing=8,
-            tight=True,
+def _get_snack(page: ft.Page) -> ft.SnackBar:
+    """Obtiene o crea el SnackBar global registrado en el overlay."""
+    snack = page.session.store.get(_SNACK_SESSION_KEY)
+    if snack is None:
+        snack = ft.SnackBar(
+            content=ft.Text(""),
+            behavior=ft.SnackBarBehavior.FLOATING,
+            margin=ft.Margin(left=16, right=16, top=0, bottom=16),
+            duration=3000,
         )
-    else:
-        content = ft.Text(message, color=ft.Colors.WHITE)
+        page.overlay.append(snack)
+        page.session.store.set(_SNACK_SESSION_KEY, snack)
+    return snack
 
-    return ft.SnackBar(
-        content=content,
-        bgcolor=bgcolor,
-        behavior=ft.SnackBarBehavior.FLOATING,
-        margin=_SNACK_MARGIN,
-        duration=3000,
+
+def _show(page: ft.Page, message: str, bgcolor: str, icon: str) -> None:
+    snack = _get_snack(page)
+    snack.content = ft.Row(
+        controls=[
+            ft.Icon(icon, color=ft.Colors.WHITE, size=18),
+            ft.Text(message, color=ft.Colors.WHITE, expand=True),
+        ],
+        spacing=8,
+        tight=True,
     )
+    snack.bgcolor = bgcolor
+    snack.open = True
+    page.update()
 
 
 def notify_error(page: ft.Page, message: str) -> None:
     """Muestra una notificación de error en la parte inferior de la pantalla."""
-    page.show_dialog(_snack(message, ft.Colors.RED_700, icon=ft.Icons.ERROR_OUTLINE))
+    _show(page, message, ft.Colors.RED_700, ft.Icons.ERROR_OUTLINE)
 
 
 def notify_success(page: ft.Page, message: str) -> None:
     """Muestra una notificación de éxito en la parte inferior de la pantalla."""
-    page.show_dialog(_snack(message, ft.Colors.GREEN_700, icon=ft.Icons.CHECK_CIRCLE_OUTLINE))
+    _show(page, message, ft.Colors.GREEN_700, ft.Icons.CHECK_CIRCLE_OUTLINE)
 
 
 def notify_info(page: ft.Page, message: str) -> None:
     """Muestra una notificación informativa en la parte inferior de la pantalla."""
-    page.show_dialog(_snack(message, ft.Colors.BLUE_GREY_700, icon=ft.Icons.INFO_OUTLINE))
+    _show(page, message, ft.Colors.BLUE_GREY_700, ft.Icons.INFO_OUTLINE)
 
 
 def require_auth(page: ft.Page) -> bool:
