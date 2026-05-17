@@ -10,6 +10,7 @@ dependencies = [
     "pandas>=3.0.0",
     "plotly>=6.7.0",
     "python-dotenv>=1.2.2",
+    "flet-charts>=0.85.1",
 ]
 
 [dependency-groups]

@@ -19,9 +19,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from woocommerce import API
+
+if TYPE_CHECKING:
+    import flet as ft
 
 
 # ---------------------------------------------------------------------------
@@ -193,6 +196,7 @@ class WooCommerceService:
         parent_id: int | None = None,
         price_min: float | None = None,
         price_max: float | None = None,
+        page: "ft.Page | None" = None,
     ) -> list[dict[str, Any]]:
         """
         Devuelve la lista de productos con filtros opcionales.
@@ -225,7 +229,21 @@ class WooCommerceService:
         if parent_id is not None:
             params["parent"] = parent_id
 
-        products = self._get("products", params)
+        try:
+            products = self._get("products", params)
+        except Exception:
+            # Sin red — devolver caché si existe
+            if page is not None:
+                from services.app_state import AppState
+                cached = AppState.load_cache(page, "cache_products")
+                if cached:
+                    return cached
+            raise
+
+        # Guardar en caché
+        if page is not None:
+            from services.app_state import AppState
+            AppState.save_cache(page, "cache_products", products)
 
         if price_min is not None:
             products = [
@@ -266,6 +284,7 @@ class WooCommerceService:
         date_from: date | None = None,
         date_to: date | None = None,
         status: str = "completed",
+        page: "ft.Page | None" = None,
     ) -> list[dict[str, Any]]:
         """
         Devuelve la lista de pedidos con filtros opcionales.
@@ -290,7 +309,21 @@ class WooCommerceService:
             params["after"] = date_from.strftime("%Y-%m-%dT00:00:00")
             params["before"] = date_to.strftime("%Y-%m-%dT23:59:59")
 
-        return self._get("orders", params)
+        try:
+            orders = self._get("orders", params)
+        except Exception:
+            if page is not None:
+                from services.app_state import AppState
+                cached = AppState.load_cache(page, "cache_orders")
+                if cached:
+                    return cached
+            raise
+
+        if page is not None:
+            from services.app_state import AppState
+            AppState.save_cache(page, "cache_orders", orders)
+
+        return orders
 
     # ------------------------------------------------------------------
     # Métodos internos

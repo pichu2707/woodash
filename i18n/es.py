@@ -100,6 +100,41 @@ DATE_PICKER_CANCEL = "Cancelar"
 DATE_PICKER_BUTTON = "Confirmar Rango"
 
 # =============================================================================
+# DashboardPage  (/dashboard)
+# =============================================================================
+
+DASHBOARD_TITLE = "Dashboard"
+DASHBOARD_TOOLTIP_DATA = "Ver Datos"
+DASHBOARD_TOOLTIP_ANALYTICS = "Ver Análisis"
+DASHBOARD_KPI_TODAY = "Ventas hoy"
+DASHBOARD_KPI_WEEK = "Ventas esta semana"
+DASHBOARD_KPI_MONTH = "Ventas este mes"
+DASHBOARD_KPI_TOP5 = "Top 5 productos"
+DASHBOARD_KPI_LAST_SALE = "Última venta"
+DASHBOARD_NO_SALES = "Sin ventas en este período"
+DASHBOARD_LOADING = "Cargando datos…"
+DASHBOARD_CURRENCY = "€"
+
+# =============================================================================
+# DataPage — paginación y exportar CSV
+# =============================================================================
+
+DATA_PAGINATION_PAGE = "Página"
+DATA_PAGINATION_PREV = "Anterior"
+DATA_PAGINATION_NEXT = "Siguiente"
+DATA_EXPORT_CSV_BUTTON = "Exportar CSV"
+DATA_EXPORT_CSV_SUCCESS = "CSV exportado correctamente."
+DATA_EXPORT_CSV_ERROR = "Error al exportar el CSV."
+DATA_EMPTY = "No se encontraron productos con los filtros aplicados."
+
+# =============================================================================
+# LoginPage — 3.1 mejoras
+# =============================================================================
+
+LOGIN_CONNECTING = "Conectando…"
+LOGIN_URL_INVALID = "La URL debe empezar por https:// o http://"
+
+# =============================================================================
 # Errores genéricos
 # =============================================================================
 

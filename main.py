@@ -2,21 +2,20 @@
 Módulo principal de WooDash.
 
 Punto de entrada de la aplicación. Carga las variables de entorno,
-configura la página raíz de Flet, registra los manejadores de navegación
-y arranca el router que gestiona las tres vistas principales:
-login, datos y analytics.
+configura la página raíz de Flet y arranca el router.
 """
+
+import asyncio
 
 import flet as ft
 from dotenv import load_dotenv
 
 from pages.analytics_page import AnalyticsPage
+from pages.dashboard_page import DashboardPage
 from pages.data_page import DataPage
 from pages.login_page import LoginPage
+from services.app_state import AppState
 
-# Carga las variables de entorno desde .env si existe.
-# En producción (build móvil) no hay .env y las variables se configuran
-# en el entorno del sistema o se omiten sin error.
 load_dotenv()
 
 
@@ -24,40 +23,27 @@ async def main(page: ft.Page) -> None:
     """
     Configura e inicializa la aplicación WooDash.
 
-    Es el entrypoint que Flet llama al arrancar. Se encarga de:
-    - Establecer la configuración visual global de la página.
-    - Registrar el manejador de cambio de ruta (``on_route_change``).
-    - Registrar el manejador de navegación hacia atrás (``on_view_pop``).
-    - Redirigir a la ruta inicial para que la primera vista se cargue.
+    Es async porque restaura credenciales desde ``shared_preferences``
+    (API async de Flet 0.85) antes de cargar la primera vista.
 
     Args:
-        page: Instancia de ``ft.Page`` que Flet inyecta automáticamente.
-              Representa la ventana o pantalla completa de la app.
+        page: Instancia de ``ft.Page`` inyectada por Flet.
     """
     page.title = "WooDash"
     page.padding = 20
     page.theme_mode = ft.ThemeMode.LIGHT
 
-    async def route_change(e: ft.RouteChangeEvent) -> None:
-        """
-        Manejador de cambio de ruta.
+    # Restaurar sesión previa desde shared_preferences (async obligatorio)
+    await AppState.restore_from_preferences(page)
 
-        Se ejecuta cada vez que ``page.go(ruta)`` es llamado en cualquier
-        parte de la app. Limpia la pila de vistas y carga la vista
-        correspondiente a la ruta activa.
-
-        Rutas soportadas:
-            - ``/``          → LoginPage  (autenticación con WooCommerce)
-            - ``/data``      → DataPage   (tabla de productos con filtros)
-            - ``/analytics`` → AnalyticsPage (gráficos de análisis de ventas)
-
-        Args:
-            e: Evento de cambio de ruta emitido por Flet.
-        """
+    def _load_route() -> None:
+        """Carga la vista correspondiente a la ruta activa."""
         page.views.clear()
 
         if page.route == "/":
             page.views.append(LoginPage(page))
+        elif page.route == "/dashboard":
+            page.views.append(DashboardPage(page))
         elif page.route == "/data":
             page.views.append(DataPage(page))
         elif page.route == "/analytics":
@@ -65,27 +51,23 @@ async def main(page: ft.Page) -> None:
 
         page.update()
 
+    def route_change(e: ft.RouteChangeEvent) -> None:
+        """Manejador de cambio de ruta (síncrono)."""
+        _load_route()
+
     async def view_pop(e: ft.ViewPopEvent) -> None:
-        """
-        Manejador del botón de retroceso (back navigation).
-
-        Elimina la vista superior de la pila y navega a la vista
-        que queda en la cima, replicando el comportamiento nativo
-        de back en Android e iOS.
-
-        Args:
-            e: Evento emitido por Flet cuando el usuario pulsa
-               el botón de retroceso del sistema o el AppBar.
-        """
-        page.views.pop()
-        top_view = page.views[-1]
-        page.go(top_view.route)
+        """Manejador del botón de retroceso (async — usa push_route)."""
+        if e.view is not None:
+            page.views.remove(e.view)
+        if page.views:
+            top_view = page.views[-1]
+            await page.push_route(top_view.route)
 
     page.on_route_change = route_change
     page.on_view_pop = view_pop
 
-    await page.push_route(page.route)
+    _load_route()
 
 
 if __name__ == "__main__":
-    ft.run(main, view=None, port=8550)
+    ft.run(main, view=ft.AppView.WEB_BROWSER, port=8888)

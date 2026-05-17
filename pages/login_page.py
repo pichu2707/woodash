@@ -11,13 +11,13 @@ Ofrece dos modos de conexión:
 2. **Formulario manual** — el usuario introduce URL, Consumer Key y
    Consumer Secret a mano.
 
-Ambos modos delegan la validación a ``WooCommerceService.connect`` y
-registran la sesión en ``AppState`` al tener éxito.
-
-La lógica de red vive en ``services/woocommerce_service.py``.
-El parseo de links vive en ``services/link_parser.py``.
-Esta página solo gestiona la UI.
+Mejoras 3.1:
+- Validación de formato de URL antes de llamar a la API.
+- ``ProgressRing`` visible durante la conexión, botón deshabilitado.
+- La URL se persiste en ``shared_preferences`` para no tener que reescribirla.
 """
+
+import asyncio
 
 import flet as ft
 
@@ -26,6 +26,7 @@ from i18n.es import (
     LOGIN_FIELD_URL, LOGIN_FIELD_KEY, LOGIN_FIELD_SECRET,
     LOGIN_BUTTON, LOGIN_SUCCESS,
     LOGIN_ERROR_EMPTY, LOGIN_ERROR_CONNECTION,
+    LOGIN_URL_INVALID, LOGIN_CONNECTING,
     LOGIN_LINK_SECTION_TITLE, LOGIN_LINK_SECTION_SUBTITLE,
     LOGIN_LINK_FIELD_HINT, LOGIN_LINK_BUTTON,
     LOGIN_LINK_ERROR_EMPTY, LOGIN_LINK_ERROR_FORMAT,
@@ -38,6 +39,8 @@ from services.link_parser import parse_connection_link, build_connection_link, L
 from services.woocommerce_service import WooCommerceService, WooCredentials, WooConnectionError
 from services.ui_helpers import notify_error, notify_success
 
+_PREFS_KEY_URL = "last_wc_url"
+
 
 class LoginPage(ft.View):
     """
@@ -46,8 +49,8 @@ class LoginPage(ft.View):
     Layout (de arriba a abajo):
     - Título de la app.
     - Sección de conexión rápida: campo para pegar el link + botón.
-    - Divisor visual con texto "o introduce los datos manualmente".
-    - Formulario manual: URL, API Key, API Secret + botón.
+    - Divisor visual.
+    - Formulario manual: URL (pre-rellena la última usada), API Key, Secret + botón.
     - Sección de compartir link (solo visible si hay sesión activa).
     """
 
@@ -66,14 +69,15 @@ class LoginPage(ft.View):
                 ft.Text(LOGIN_TITLE, size=30, weight=ft.FontWeight.BOLD),
                 self._build_quick_connect(),
                 self._build_divider(),
-                self._build_manual_form(),
+                self._build_manual_form(page),
             ],
         )
-        self.page = page
+        self._pg = page
 
-        # Si ya hay sesión, mostrar sección de compartir link
+        # Pre-rellenar la URL desde las credenciales de la sesión restaurada
         state = AppState.from_page(page)
-        if state.is_authenticated:
+        if state.is_authenticated and state.credentials:
+            self.url_field.value = state.credentials.url
             self.controls.append(self._build_share_section(state))
 
     # ------------------------------------------------------------------
@@ -84,11 +88,8 @@ class LoginPage(ft.View):
         """
         Construye la sección de conexión rápida por link.
 
-        Presenta un campo de texto donde el usuario pega el link
-        ``woodash://connect?...`` y un botón que dispara ``_connect_from_link``.
-
         Returns:
-            ``ft.Container`` con la sección completa.
+            ``ft.Container`` con campo de texto y botón de conexión rápida.
         """
         self._link_field = ft.TextField(
             hint_text=LOGIN_LINK_FIELD_HINT,
@@ -107,20 +108,11 @@ class LoginPage(ft.View):
                 bgcolor={ft.ControlState.DEFAULT: ft.Colors.INDIGO_600},
             ),
         )
-
         return ft.Container(
             content=ft.Column(
                 controls=[
-                    ft.Text(
-                        LOGIN_LINK_SECTION_TITLE,
-                        size=18,
-                        weight=ft.FontWeight.W_600,
-                    ),
-                    ft.Text(
-                        LOGIN_LINK_SECTION_SUBTITLE,
-                        size=13,
-                        color=ft.Colors.GREY_600,
-                    ),
+                    ft.Text(LOGIN_LINK_SECTION_TITLE, size=18, weight=ft.FontWeight.W_600),
+                    ft.Text(LOGIN_LINK_SECTION_SUBTITLE, size=13, color=ft.Colors.GREY_600),
                     self._link_field,
                     self._link_btn,
                 ],
@@ -133,34 +125,26 @@ class LoginPage(ft.View):
         """
         Manejador del botón "Conectar con link".
 
-        Flujo:
-        1. Valida que el campo no esté vacío.
-        2. Parsea el link con ``parse_connection_link``.
-        3. Si el formato es correcto, rellena el formulario manual
-           y llama a ``_do_connect`` con las credenciales extraídas.
-        4. Si el formato es incorrecto, muestra el error con ``notify_error``.
+        Parsea el link, rellena el formulario manual y llama a ``_do_connect``.
 
         Args:
-            e: Evento de click. No se usa directamente.
+            e: Evento de click.
         """
         raw = (self._link_field.value or "").strip()
         if not raw:
-            notify_error(self.page, LOGIN_LINK_ERROR_EMPTY)
+            notify_error(self._pg, LOGIN_LINK_ERROR_EMPTY)
             return
-
         try:
             result = parse_connection_link(raw)
         except LinkParseError as exc:
-            notify_error(self.page, f"{LOGIN_LINK_ERROR_FORMAT}\n{exc}")
+            notify_error(self._pg, f"{LOGIN_LINK_ERROR_FORMAT}\n{exc}")
             return
 
-        # Rellenar el formulario manual para que el usuario vea qué se usó
         creds = result.credentials
         self.url_field.value = creds.url
         self.key_field.value = creds.consumer_key
         self.secret_field.value = creds.consumer_secret
         self.update()
-
         self._do_connect(creds)
 
     # ------------------------------------------------------------------
@@ -169,20 +153,15 @@ class LoginPage(ft.View):
 
     def _build_divider(self) -> ft.Row:
         """
-        Construye el divisor visual entre los dos modos de conexión.
+        Divisor visual entre los dos modos de conexión.
 
         Returns:
-            ``ft.Row`` con una línea a cada lado y el texto central.
+            ``ft.Row`` con líneas y texto central.
         """
         return ft.Row(
             controls=[
                 ft.Divider(expand=True, thickness=1),
-                ft.Text(
-                    LOGIN_DIVIDER_MANUAL,
-                    size=12,
-                    color=ft.Colors.GREY_500,
-                    no_wrap=True,
-                ),
+                ft.Text(LOGIN_DIVIDER_MANUAL, size=12, color=ft.Colors.GREY_500, no_wrap=True),
                 ft.Divider(expand=True, thickness=1),
             ],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -192,21 +171,24 @@ class LoginPage(ft.View):
     # Sección 2 — Formulario manual
     # ------------------------------------------------------------------
 
-    def _build_manual_form(self) -> ft.Container:
+    def _build_manual_form(self, page: ft.Page) -> ft.Container:
         """
         Construye el formulario manual de credenciales.
 
-        Crea los tres ``TextField`` como atributos de instancia para que
-        ``_connect_from_link`` pueda rellenarlos al parsear un link y
-        ``connect_woo`` pueda leerlos al pulsar el botón manual.
+        Incluye un ``ProgressRing`` que aparece durante la conexión
+        y desaparece al terminar (éxito o error).
+
+        Args:
+            page: Necesaria para leer la URL persistida.
 
         Returns:
-            ``ft.Container`` con los tres campos y el botón de conexión.
+            ``ft.Container`` con los tres campos, indicador de carga y botón.
         """
         self.url_field = ft.TextField(
             label=LOGIN_FIELD_URL,
             border_radius=ft.BorderRadius.all(15),
             expand=True,
+            keyboard_type=ft.KeyboardType.URL,
         )
         self.key_field = ft.TextField(
             label=LOGIN_FIELD_KEY,
@@ -222,6 +204,7 @@ class LoginPage(ft.View):
             border_radius=ft.BorderRadius.all(15),
             expand=True,
         )
+        self._progress = ft.ProgressRing(visible=False, width=24, height=24, stroke_width=3)
         self._connect_btn = ft.ElevatedButton(
             LOGIN_BUTTON,
             icon=ft.Icons.WIFI,
@@ -231,14 +214,17 @@ class LoginPage(ft.View):
                 bgcolor={ft.ControlState.DEFAULT: ft.Colors.BLUE_700},
             ),
         )
-
         return ft.Container(
             content=ft.Column(
                 controls=[
                     self.url_field,
                     self.key_field,
                     self.secret_field,
-                    self._connect_btn,
+                    ft.Row(
+                        controls=[self._connect_btn, self._progress],
+                        spacing=12,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
                 ],
                 spacing=16,
             ),
@@ -249,56 +235,49 @@ class LoginPage(ft.View):
         """
         Manejador del botón "Conectar" del formulario manual.
 
-        Valida que los tres campos no estén vacíos, construye las
-        credenciales y llama a ``_do_connect``.
+        Valida el formato de la URL, deshabilita el botón, muestra el
+        ProgressRing y llama a ``_do_connect``.
 
         Args:
-            e: Evento de click. No se usa directamente.
+            e: Evento de click.
         """
         url    = (self.url_field.value or "").strip()
         key    = (self.key_field.value or "").strip()
         secret = (self.secret_field.value or "").strip()
 
         if not url or not key or not secret:
-            notify_error(self.page, LOGIN_ERROR_EMPTY)
+            notify_error(self._pg, LOGIN_ERROR_EMPTY)
+            return
+
+        if not url.startswith(("http://", "https://")):
+            notify_error(self._pg, LOGIN_URL_INVALID)
             return
 
         self._do_connect(WooCredentials(url=url, consumer_key=key, consumer_secret=secret))
 
     # ------------------------------------------------------------------
-    # Sección 3 — Compartir link (visible solo con sesión activa)
+    # Sección 3 — Compartir link
     # ------------------------------------------------------------------
 
     def _build_share_section(self, state: AppState) -> ft.Container:
         """
         Construye la sección para copiar el link de conexión propio.
 
-        Solo se muestra cuando ya hay sesión activa. Permite compartir
-        el link ``woodash://connect?...`` con otro dispositivo sin tener
-        que volver a escribir las credenciales.
+        Solo visible con sesión activa.
 
         Args:
             state: Estado de sesión activo con credenciales disponibles.
 
         Returns:
-            ``ft.Container`` con el link generado y el botón de copiar.
+            ``ft.Container`` con el link y botón de copiar.
         """
         link = build_connection_link(state.credentials)
-
         return ft.Container(
             content=ft.Column(
                 controls=[
                     ft.Divider(thickness=1),
-                    ft.Text(
-                        LOGIN_SHARE_TITLE,
-                        size=18,
-                        weight=ft.FontWeight.W_600,
-                    ),
-                    ft.Text(
-                        LOGIN_SHARE_SUBTITLE,
-                        size=13,
-                        color=ft.Colors.GREY_600,
-                    ),
+                    ft.Text(LOGIN_SHARE_TITLE, size=18, weight=ft.FontWeight.W_600),
+                    ft.Text(LOGIN_SHARE_SUBTITLE, size=13, color=ft.Colors.GREY_600),
                     ft.TextField(
                         value=link,
                         read_only=True,
@@ -325,38 +304,68 @@ class LoginPage(ft.View):
 
     def _copy_link(self, link: str) -> None:
         """
-        Copia el link de conexión al portapapeles del dispositivo.
+        Copia el link al portapapeles.
 
         Args:
             link: Link ``woodash://connect?...`` a copiar.
         """
-        self.page.set_clipboard(link)
-        notify_success(self.page, LOGIN_SHARE_COPIED)
+        self._pg.set_clipboard(link)
+        notify_success(self._pg, LOGIN_SHARE_COPIED)
 
     # ------------------------------------------------------------------
     # Lógica de conexión común
     # ------------------------------------------------------------------
 
-    def _do_connect(self, credentials: WooCredentials) -> None:
+    def _set_loading(self, loading: bool) -> None:
         """
-        Punto único de conexión — usado por ambos modos (link y manual).
+        Activa o desactiva el estado de carga en el formulario.
 
-        Llama a ``WooCommerceService.connect``, registra la sesión en
-        ``AppState`` y navega a ``/data`` si tiene éxito.
-        Muestra el error con ``notify_error`` si falla.
+        Muestra el ProgressRing y deshabilita el botón mientras se conecta,
+        para que el usuario sepa que la app está trabajando.
 
         Args:
-            credentials: Credenciales ya validadas en formato y listas
-                         para intentar la conexión de red.
+            loading: ``True`` para activar la carga, ``False`` para desactivarla.
+        """
+        self._progress.visible = loading
+        self._connect_btn.disabled = loading
+        self._connect_btn.text = LOGIN_CONNECTING if loading else LOGIN_BUTTON
+        self.update()
+
+    def _do_connect(self, credentials: WooCredentials) -> None:
+        """
+        Punto único de conexión — lanza la coroutine async en el event loop.
+
+        Delega el trabajo real a ``_do_connect_async`` vía ``asyncio.create_task``
+        para poder usar ``await`` en las llamadas async de Flet 0.85
+        sin bloquear el hilo de UI.
+
+        Args:
+            credentials: Credenciales listas para intentar la conexión.
+        """
+        self._set_loading(True)
+        asyncio.create_task(self._do_connect_async(credentials))
+
+    async def _do_connect_async(self, credentials: WooCredentials) -> None:
+        """
+        Lógica async de conexión: valida, autentica y navega.
+
+        Args:
+            credentials: Credenciales a validar contra la API de WooCommerce.
         """
         try:
             service = WooCommerceService.connect(credentials)
-            state = AppState.from_page(self.page)
-            state.authenticate(service, self.page)
-            notify_success(self.page, LOGIN_SUCCESS)
-            self.page.go("/data")
+            state = AppState.from_page(self._pg)
+            await state.authenticate(service, self._pg)
+
+            # Persistir la URL para pre-rellenarla en la próxima sesión
+            await self._pg.shared_preferences.set(_PREFS_KEY_URL, credentials.url)
+
+            notify_success(self._pg, LOGIN_SUCCESS)
+            await self._pg.push_route("/dashboard")
 
         except WooConnectionError as exc:
-            notify_error(self.page, f"{LOGIN_ERROR_CONNECTION}\n{exc}")
+            notify_error(self._pg, f"{LOGIN_ERROR_CONNECTION}\n{exc}")
         except Exception as exc:
-            notify_error(self.page, str(exc))
+            notify_error(self._pg, str(exc))
+        finally:
+            self._set_loading(False)

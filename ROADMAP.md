@@ -82,13 +82,16 @@
 
 > Objetivo: Separar responsabilidades y preparar la app para escalar
 
-- [ ] **2.1** Separar la capa de datos (servicios) de la capa de UI
-  - Crear `services/woocommerce_service.py` con toda la lógica de llamadas a la API
-  - Las páginas solo deben llamar al servicio; nunca instanciar `API()` directamente
+- [x] **2.1** Separar la capa de datos (servicios) de la capa de UI
+  - `services/woocommerce_service.py` creado con `WooCommerceService`, `WooCredentials`, `WooConnectionError`, `WooRequestError`
+  - `WooCommerceService.connect()` valida credenciales; `get_products()`, `get_parent_products()`, `get_orders()` centralizan todos los parámetros
+  - Las tres páginas activas (`LoginPage`, `DataPage`, `AnalyticsPage`) ya no instancian `API()` directamente
+  - `datos.py` es código legacy sin uso (ninguna página lo importa) — pendiente de eliminar en limpieza futura
 
-- [ ] **2.2** Crear un sistema de estado global
-  - `page.client_storage` es correcto para credenciales persistentes
-  - Agregar un `AppState` simple (clase o dataclass) para estado en memoria durante la sesión
+- [x] **2.2** Crear un sistema de estado global
+  - `services/app_state.py` — `AppState` como dataclass en `page.session` (efímero) + credenciales en `page.shared_preferences` (persistente)
+  - Restauración automática de sesión al arrancar si existen credenciales guardadas
+  - `AppState.authenticate()` y `AppState.logout()` como únicos puntos de gestión de sesión
 
 - [x] **2.2.1** Conexión rápida por link (Opción B — link copiable)
   - Flet 0.85.x no expone API para interceptar deep links del SO (no hay `on_app_link` ni custom URL scheme desde Python). El deep link nativo queda bloqueado hasta que Flet lo soporte.
@@ -101,16 +104,17 @@
   - Snippet PHP para generar el link desde `functions.php` de WordPress documentado en `services/link_parser.py`
   - Pendiente: deep link nativo del SO cuando Flet lo soporte (registrar `woodash://` en `AndroidManifest.xml` / `Info.plist`)
 
-- [ ] **2.3** Gestión de errores centralizada
-  - Crear un helper `show_error(page, message)` para evitar el patrón repetido de `ft.SnackBar` en cada página
-  - Agregar manejo de timeout y errores de red diferenciados
+- [x] **2.3** Gestión de errores centralizada
+  - `services/ui_helpers.py` — `notify_error()`, `notify_success()`, `notify_info()` usando `page.open(ft.SnackBar(...))` (API correcta en Flet 0.85)
+  - `require_auth()` como helper de guardia para vistas protegidas
+  - Errores tipados en el servicio: `WooConnectionError` y `WooRequestError` con `status_code`
 
-- [ ] **2.4** Internacionalización básica (i18n)
-  - Centralizar todos los strings de UI en un archivo `locale/es.py` para facilitar futura traducción
+- [x] **2.4** Internacionalización básica (i18n)
+  - `i18n/es.py` centraliza todos los strings de UI (renombrado de `locale/` para no colisionar con el stdlib `locale` de Python que usa pandas)
 
-- [ ] **2.5** Configuración por entorno
-  - Leer credenciales desde variables de entorno o `client_storage`, no desde `keys.txt`
-  - Usar `python-dotenv` (ya está en requirements) correctamente en `main.py`
+- [x] **2.5** Configuración por entorno
+  - `load_dotenv()` en `main.py` al arranque — carga `.env` en desarrollo, sin efecto en builds móviles
+  - Credenciales gestionadas por `AppState` a través de `page.shared_preferences`, nunca desde `keys.txt`
 
 ---
 
@@ -118,28 +122,37 @@
 
 > Objetivo: Completar las features del MVP
 
-- [ ] **3.1** `LoginPage` — mejoras
-  - Agregar validación de formato de URL antes de llamar a la API
-  - Mostrar indicador de carga (`ProgressRing`) mientras se conecta
-  - Persistir la URL (no solo en `client_storage` temporal) para no tener que reescribirla
+- [x] **3.1** `LoginPage` — mejoras
+  - Validación de formato de URL (`http://` / `https://`) antes de llamar a la API
+  - `ProgressRing` visible durante la conexión; botón deshabilitado para evitar doble envío
+  - URL persistida en `shared_preferences["last_wc_url"]` — se pre-rellena en la próxima sesión
+  - Tras conectar navega a `/dashboard` en lugar de `/data`
 
-- [ ] **3.2** `DataPage` — completar la integración de filtros
-  - El filtro de fecha actualmente llama a `update_data` en `on_change` del `DatePicker`, pero el picker se mueve al `overlay` de forma inconsistente → rehacer con `filter_date.py`
-  - Agregar paginación (actualmente `per_page=100` sin control)
-  - Agregar botón de exportar a CSV
+- [x] **3.2** `DataPage` — completar la integración de filtros
+  - Filtros server-side (fecha, padre) y client-side (precio) correctamente separados
+  - Paginación client-side de 20 productos por página con controles Anterior / Página X / Siguiente
+  - Botón "Exportar CSV" genera `woodash_productos.csv` en el home del usuario (BOM para Excel)
+  - Botones de navegación a `/dashboard` y `/analytics` en el encabezado
 
-- [ ] **3.3** `AnalyticsPage` — conectar los gráficos reales
-  - Las figuras de Plotly se crean pero NO se renderizan (solo se añade un `ft.Text` placeholder)
-  - Integrar `ft.PlotlyChart` o convertir a `ft.BarChart` / `ft.LineChart` nativos de Flet
-  - Conectar a endpoint de **pedidos** (`orders`), no de `products` — la analítica de ventas requiere órdenes
+- [x] **3.3** `AnalyticsPage` — gráficos reales con flet-charts
+  - Instalado `flet-charts==0.85.1` (compatible Android, iOS, Web)
+  - `ftc.BarChart` — ingresos por día (suma de `total` de pedidos)
+  - `ftc.LineChart` — evolución del número de pedidos por día
+  - `ftc.PieChart` — distribución de pedidos por estado (`status`)
+  - Cambiado de endpoint `/products` a `/orders` para datos de ventas reales
+  - Eliminadas importaciones de Plotly (ya no usadas en esta página)
 
-- [ ] **3.4** Dashboard de resumen (nueva página `/dashboard`)
-  - KPIs: ventas del día, semana, mes
-  - Top 5 productos
-  - Última venta
+- [x] **3.4** Dashboard de resumen (`/dashboard`)
+  - Nueva página `pages/dashboard_page.py` — primera vista tras el login
+  - KPIs: ventas del día, ventas de la semana, ventas del mes (importe + nº pedidos)
+  - Última venta: pedido más reciente con cliente, importe y estado
+  - Top 5 productos más vendidos (últimos 30 días) con barra de progreso relativa
+  - Rutas de navegación a `/data` y `/analytics` desde el encabezado
 
-- [ ] **3.5** Modo offline / caché
-  - Guardar la última respuesta en `client_storage` para mostrar datos aunque no haya red
+- [x] **3.5** Modo offline / caché
+  - `AppState.save_cache` / `load_cache` guardan y recuperan datos en `shared_preferences`
+  - `WooCommerceService.get_products` y `get_orders` aceptan `page=` opcional
+  - Si la petición falla (sin red), devuelven la última respuesta cacheada automáticamente
 
 ---
 
