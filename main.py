@@ -121,4 +121,4 @@ if __name__ == "__main__":
     # En web/desktop se arranca con el browser; en móvil (APK/IPA) Flet
     # ignora el argumento `view` — el entrypoint es el mismo binario.
     _view = ft.AppView.WEB_BROWSER if sys.platform != "android" else None
-    ft.run(main, view=_view, port=8888)
+    ft.run(main, view=_view, port=8888, assets_dir="assets")

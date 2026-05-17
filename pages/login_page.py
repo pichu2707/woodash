@@ -76,7 +76,17 @@ class LoginPage(ft.View):
             padding=20,
             scroll=ft.ScrollMode.AUTO,
             controls=[
-                ft.Text(LOGIN_TITLE, size=30, weight=ft.FontWeight.BOLD),
+                ft.Container(
+                    content=ft.Image(
+                        src="icon.png",
+                        width=90,
+                        height=90,
+                        fit=ft.ImageFit.CONTAIN,
+                    ),
+                    alignment=ft.alignment.center,
+                    padding=ft.Padding(left=0, right=0, top=8, bottom=4),
+                ),
+                ft.Text(LOGIN_TITLE, size=24, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
                 self._build_quick_connect(),
                 self._build_divider(),
                 self._build_manual_form(page),

@@ -115,7 +115,7 @@
   - `FilePicker.save_file(src_bytes=...)` para exportación cross-platform
   - Instrucciones documentadas: Flutter SDK + Android Studio + `uv run flet build apk` desde PowerShell en Windows nativo
 
-- [ ] **3.8** Control de productos por estado de pedido.
+- [x] **3.8** Control de productos por estado de pedido.
   - Los productos se podrá ver cuales y cuantos están por cada estado de pedido
 
 - [ ] **3.9** Conexión con prestashop a través de API.
@@ -156,35 +156,51 @@
 
 > Objetivo: Cobertura de pruebas válida
 
-- [ ] **5.1** Tests unitarios — capa de servicios (sin Flet)
-- [ ] **5.2** Tests unitarios — lógica de negocio (filtros, parsing)
-- [ ] **5.3** Tests de integración — páginas con mock de API
-- [ ] **5.4** Fixtures de datos (`tests/fixtures/products.json`, `orders.json`)
-- [ ] **5.5** Tests de humo (Smoke Tests) — checklist manual pre-release
+- [x] **5.1** Tests unitarios — capa de servicios (sin Flet)
+- [x] **5.2** Tests unitarios — lógica de negocio (filtros, parsing)
+- [x] **5.3** Tests de integración — páginas con mock de API
+- [x] **5.4** Fixtures de datos (`tests/fixtures/products.json`, `orders.json`)
+- [x] **5.5** Tests de humo (Smoke Tests) — checklist manual pre-release
 - [ ] **5.6** CI con GitHub Actions — `pytest` en cada push a `master`
 
 ---
 
 ### FASE 6 — Publicación en Play Store
 
-> Objetivo: Distribución en Google Play
+> Objetivo: Distribución en Google Play  
+> Guía completa: ver `PUBLISHING.md`
 
-- [ ] **6.1** Configurar metadatos del APK
-  - `flet build apk --org com.woodash --project woodash --name WooDash`
-  - Icono de la app, splash screen, nombre de paquete único
+- [x] **6.1** Configurar metadatos e icono/splash del build
+  - `assets/icon.png` (419×404px) e `assets/splash.png` (583×1074px) en su lugar
+  - `assets/icon_android.png` y `assets/splash_android.png` para Android específico
+  - `assets_dir="assets"` configurado en `ft.run()`
+  - Logo visible en `LoginPage`
+  - Bundle ID: `com.woodash.app` · Org: `com.woodash` · Product: `WooDash`
 
-- [ ] **6.2** Firmar el APK con keystore de release
-  - `keytool` para generar el keystore
-  - `flet build apk --project woodash` con configuración de firma
+- [x] **6.2** Script de build automatizado (`build.ps1`)
+  - Genera AAB (Play Store) y APK (pruebas) en un solo comando
+  - Lee versión automáticamente desde `pyproject.toml`
+  - Integra firma con keystore vía `.env.signing`
+  - `.env.signing.example` como plantilla · `*.jks` en `.gitignore`
 
-- [ ] **6.3** Crear cuenta de desarrollador en Google Play Console ($25)
+- [ ] **6.3** Generar keystore de release *(pendiente — requiere Windows)*
+  - `keytool -genkey -v -keystore woodash-release.jks -alias woodash ...`
+  - Guardar en lugar seguro — sin él no se puede actualizar la app
+  - Rellenar `.env.signing` con las contraseñas
 
-- [ ] **6.4** Preparar los assets de la ficha de Play Store
-  - Capturas de pantalla, descripción, categoría, política de privacidad
+- [ ] **6.4** Crear cuenta de desarrollador en Google Play Console
+  - https://play.google.com/console — pago único de **25 USD**
 
-- [ ] **6.5** Subir el AAB (Android App Bundle) a Play Store
-  - `flet build aab` genera el bundle optimizado para Play Store
-  - El APK directo es para instalación manual; Play Store requiere AAB
+- [ ] **6.5** Preparar assets de la ficha de Play Store *(pendiente)*
+  - Icono 512×512px sin transparencia
+  - Mínimo 2 capturas de pantalla del móvil
+  - Descripción corta (80 chars) y completa (4000 chars) — borradores en `PUBLISHING.md`
+  - URL de política de privacidad — obligatoria
+
+- [ ] **6.6** Build del AAB firmado y subida a Play Store *(pendiente)*
+  - `.\build.ps1 -aab` desde PowerShell en Windows
+  - Subir `build\aab\app-release.aab` en Play Console → Producción → Nueva versión
+  - Revisión de Google: 1-7 días en la primera publicación
 
 ---
 

@@ -5,7 +5,12 @@ app/
 
 # Variables de entorno y credenciales
 .env
+.env.signing
 keys.txt
+
+# Keystore de firma — NUNCA subir a Git
+*.jks
+*.keystore
 
 # Python
 __pycache__/
@@ -25,3 +30,5 @@ build/
 
 # Pruebas no útiles para comunidad
 prueba.py
+ACTIONS.md
+
