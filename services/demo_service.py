@@ -44,6 +44,13 @@ _PRODUCT_NAMES = [
 _PRODUCT_TYPES = ["simple", "variable", "simple", "simple", "variable", "simple", "simple", "variable"]
 _PRODUCT_PRICES = [19.95, 39.95, 29.95, 34.95, 45.95, 24.95, 59.95, 129.95]
 
+# Variaciones por producto variable: (sufijo_nombre, precio)
+_VARIATIONS: dict[str, list[tuple[str, float]]] = {
+    "Pantalón Chino Slim":      [("Talla S", 39.95), ("Talla M", 39.95), ("Talla L", 44.95)],
+    "Camisa Lino Manga Larga":  [("Blanco", 45.95),  ("Azul",   45.95),  ("Verde",  49.95)],
+    "Abrigo Lana Doble Faz":    [("Camel",  129.95), ("Negro", 129.95),  ("Gris",  139.95)],
+}
+
 _ORDER_STATUSES = ["completed", "completed", "completed", "processing", "pending", "refunded"]
 _CUSTOMER_NAMES = [
     ("Ana", "García"), ("Carlos", "Martínez"), ("Laura", "López"),
@@ -58,22 +65,52 @@ def _fmt_date(d: date) -> str:
 
 
 def _make_products(n: int = 8) -> list[dict[str, Any]]:
-    """Genera una lista de productos ficticios."""
+    """
+    Genera una lista de productos ficticios.
+
+    Los productos de tipo ``variable`` incluyen sus variaciones como
+    productos hijos (``parent == id_padre``), replicando la estructura
+    real de WooCommerce para que el filtro de producto padre funcione.
+    """
     today = date.today()
     products = []
+    variation_id = 2000  # IDs de variaciones empiezan en 2000
+
     for i in range(n):
         created = today - timedelta(days=random.randint(1, 180))
+        parent_id = 1000 + i
+        name = _PRODUCT_NAMES[i % len(_PRODUCT_NAMES)]
+        product_type = _PRODUCT_TYPES[i % len(_PRODUCT_TYPES)]
+        base_price = _PRODUCT_PRICES[i % len(_PRODUCT_PRICES)]
+
         products.append({
-            "id": 1000 + i,
-            "name": _PRODUCT_NAMES[i % len(_PRODUCT_NAMES)],
-            "type": _PRODUCT_TYPES[i % len(_PRODUCT_TYPES)],
-            "price": str(_PRODUCT_PRICES[i % len(_PRODUCT_PRICES)]),
-            "regular_price": str(_PRODUCT_PRICES[i % len(_PRODUCT_PRICES)]),
+            "id": parent_id,
+            "name": name,
+            "type": product_type,
+            "price": str(base_price),
+            "regular_price": str(base_price),
             "date_created": _fmt_date(created),
             "parent": 0,
             "status": "publish",
             "stock_quantity": random.randint(5, 50),
         })
+
+        # Generar variaciones para productos variables
+        if product_type == "variable" and name in _VARIATIONS:
+            for suffix, price in _VARIATIONS[name]:
+                products.append({
+                    "id": variation_id,
+                    "name": f"{name} — {suffix}",
+                    "type": "variation",
+                    "price": str(price),
+                    "regular_price": str(price),
+                    "date_created": _fmt_date(created),
+                    "parent": parent_id,
+                    "status": "publish",
+                    "stock_quantity": random.randint(1, 20),
+                })
+                variation_id += 1
+
     return products
 
 

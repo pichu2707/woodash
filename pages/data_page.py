@@ -21,7 +21,9 @@ import flet as ft
 from i18n.es import (
     DATA_TITLE, DATA_FILTER_DATE_LABEL, DATA_FILTER_DATE_FROM, DATA_FILTER_DATE_TO,
     DATA_FILTER_PRICE_FROM, DATA_FILTER_PRICE_TO, DATA_FILTER_PARENT_ALL,
-    DATA_FILTER_PARENT_PLACEHOLDER, DATA_TABLE_COL_ID, DATA_TABLE_COL_NAME,
+    DATA_FILTER_PARENT_PLACEHOLDER, DATA_FILTER_ID_PLACEHOLDER,
+    DATA_FILTER_VARIATION_ALL, DATA_FILTER_VARIATION_PLACEHOLDER,
+    DATA_TABLE_COL_ID, DATA_TABLE_COL_NAME,
     DATA_TABLE_COL_TYPE, DATA_TABLE_COL_PRICE, DATA_TABLE_COL_DATE,
     DATA_TOOLTIP_ANALYTICS, ERROR_NO_CONNECTION,
     DATA_PAGINATION_PAGE, DATA_PAGINATION_PREV, DATA_PAGINATION_NEXT,
@@ -48,15 +50,19 @@ class DataPage(ft.View):
         _current_page: Página actual del paginador (0-indexed).
     """
 
-    def __init__(self, page: ft.Page) -> None:
+    def __init__(self, page: ft.Page, *, file_picker: ft.FilePicker) -> None:
         """
         Construye la vista de datos.
 
         Args:
             page: Instancia global de ``ft.Page``.
+            file_picker: FilePicker registrado en ``page.overlay`` por ``main.py``.
+                         Se pasa como referencia para evitar acumular controles
+                         en el overlay cada vez que se navega a esta vista.
         """
         self._all_products: list[dict] = []
         self._current_page: int = 0
+        self._file_picker = file_picker
 
         super().__init__(
             route="/data",
@@ -105,24 +111,25 @@ class DataPage(ft.View):
 
     def _build_filters(self, page: ft.Page) -> ft.Container:
         """
-        Construye el panel de filtros (fechas, precio, producto padre).
+        Construye el panel de filtros en tres niveles:
+        - Fechas y precio (server/client side)
+        - ID exacto (campo de texto, prioridad máxima)
+        - Producto padre (dropdown) + Variación (dropdown dependiente)
 
-        Args:
-            page: Necesaria para acceder a ``page.overlay``.
-
-        Returns:
-            ``ft.Container`` con el layout de filtros.
+        Cuando se escribe un ID, los dropdowns se ignoran.
+        Cuando se elige un padre, el dropdown de variación se actualiza.
         """
         self.date_from = ft.DatePicker(
-            on_change=lambda _: self._fetch_and_render(),
+            on_change=lambda _: self._apply_filters_and_render(),
             first_date=date(2000, 1, 1),
             last_date=date(2100, 12, 31),
         )
         self.date_to = ft.DatePicker(
-            on_change=lambda _: self._fetch_and_render(),
+            on_change=lambda _: self._apply_filters_and_render(),
             first_date=date(2000, 1, 1),
             last_date=date(2100, 12, 31),
         )
+
         self.price_from = ft.TextField(
             label=DATA_FILTER_PRICE_FROM,
             width=150,
@@ -133,11 +140,30 @@ class DataPage(ft.View):
             width=150,
             on_change=lambda _: self._apply_filters_and_render(),
         )
-        self.parent_filter = ft.DropdownM2(
+
+        # Filtro por ID exacto — prioridad sobre los dropdowns
+        self.id_filter = ft.TextField(
+            label=DATA_FILTER_ID_PLACEHOLDER,
+            width=200,
+            keyboard_type=ft.KeyboardType.NUMBER,
+            on_change=lambda _: self._apply_filters_and_render(),
+        )
+
+        # Dropdown de producto padre
+        self.parent_filter = ft.Dropdown(
             label=DATA_FILTER_PARENT_PLACEHOLDER,
-            width=300,
-            options=[ft.dropdownm2.Option(key="todos", text=DATA_FILTER_PARENT_ALL)],
-            on_change=lambda _: self._fetch_and_render(),
+            width=260,
+            options=[ft.dropdown.Option(key="todos", text=DATA_FILTER_PARENT_ALL)],
+            on_select=self._on_parent_change,
+        )
+
+        # Dropdown de variación — dependiente del padre
+        self.variation_filter = ft.Dropdown(
+            label=DATA_FILTER_VARIATION_PLACEHOLDER,
+            width=260,
+            disabled=True,
+            options=[ft.dropdown.Option(key="todas", text=DATA_FILTER_VARIATION_ALL)],
+            on_select=lambda _: self._apply_filters_and_render(),
         )
 
         return ft.Container(
@@ -148,12 +174,18 @@ class DataPage(ft.View):
                             ft.Text(DATA_FILTER_DATE_LABEL),
                             ft.TextButton(DATA_FILTER_DATE_FROM, on_click=lambda _: self._pg.show_dialog(self.date_from)),
                             ft.TextButton(DATA_FILTER_DATE_TO, on_click=lambda _: self._pg.show_dialog(self.date_to)),
-                        ]
+                        ],
                     ),
                     ft.Row(controls=[self.price_from, self.price_to]),
-                    self.parent_filter,
+                    ft.Row(
+                        controls=[self.id_filter],
+                    ),
+                    ft.Row(
+                        controls=[self.parent_filter, self.variation_filter],
+                        spacing=12,
+                    ),
                 ],
-                spacing=20,
+                spacing=16,
             ),
             padding=ft.Padding(left=20, top=20, right=20, bottom=20),
         )
@@ -228,62 +260,113 @@ class DataPage(ft.View):
     # ------------------------------------------------------------------
 
     async def _deferred_load_parents(self) -> None:
-        """Espera a que la vista esté montada y luego carga productos padre."""
+        """Espera a que la vista esté montada, carga todos los productos y puebla los filtros."""
         await asyncio.sleep(0)
-        self._load_parent_products()
+        self._load_all_products()
 
-    def _load_parent_products(self) -> None:
-        """Carga los productos padre en el dropdown de filtro."""
+    def _load_all_products(self) -> None:
+        """
+        Carga TODOS los productos (padres y variaciones) en una sola llamada
+        y puebla el dropdown de producto padre con los productos raíz.
+
+        Todo el filtrado posterior es client-side sobre ``_all_products``.
+        """
         if not self._service:
             return
         try:
-            products = self._service.get_parent_products()
+            self._all_products = self._service.get_products(per_page=100)
+            parents = [p for p in self._all_products if p.get("parent") == 0]
             self.parent_filter.options = [
-                ft.dropdownm2.Option(key="todos", text=DATA_FILTER_PARENT_ALL)
-            ] + [ft.dropdownm2.Option(key=str(p["id"]), text=p["name"]) for p in products]
-            self.update()
-        except Exception as exc:
-            notify_error(self._pg, str(exc))
-
-    def _fetch_and_render(self) -> None:
-        """
-        Llama a la API con los filtros server-side activos y renderiza.
-
-        Reemplaza ``_all_products`` con la respuesta, reinicia la paginación
-        y delega el filtrado client-side a ``_apply_filters_and_render``.
-        """
-        if not self._service:
-            notify_error(self._pg, ERROR_NO_CONNECTION)
-            return
-
-        date_from = self.date_from.value.date() if self.date_from.value else None
-        date_to = self.date_to.value.date() if self.date_to.value else None
-
-        parent_id: int | None = None
-        if self.parent_filter.value and self.parent_filter.value != "todos":
-            parent_id = int(self.parent_filter.value)
-
-        try:
-            self._all_products = self._service.get_products(
-                date_from=date_from,
-                date_to=date_to,
-                parent_id=parent_id,
-                per_page=100,
-            )
-            self._current_page = 0
+                ft.dropdown.Option(key="todos", text=DATA_FILTER_PARENT_ALL),
+            ] + [
+                ft.dropdown.Option(key=str(p["id"]), text=p["name"])
+                for p in parents
+            ]
             self._apply_filters_and_render()
         except Exception as exc:
             notify_error(self._pg, str(exc))
 
+    def _on_parent_change(self, e: ft.ControlEvent) -> None:
+        """
+        Manejador del dropdown de producto padre.
+
+        Cuando se selecciona un padre, actualiza el dropdown de variación
+        con las variaciones de ese padre y lo habilita.
+        Cuando se selecciona «Todos», deshabilita y limpia el de variación.
+        """
+        parent_val = self.parent_filter.value
+
+        if not parent_val or parent_val == "todos":
+            # Sin padre: deshabilitar variación y limpiar selección
+            self.variation_filter.options = [
+                ft.dropdown.Option(key="todas", text=DATA_FILTER_VARIATION_ALL)
+            ]
+            self.variation_filter.value = None
+            self.variation_filter.disabled = True
+        else:
+            parent_id = int(parent_val)
+            variations = [
+                p for p in self._all_products
+                if p.get("parent") == parent_id
+            ]
+            if variations:
+                self.variation_filter.options = [
+                    ft.dropdown.Option(key="todas", text=DATA_FILTER_VARIATION_ALL),
+                ] + [
+                    ft.dropdown.Option(key=str(v["id"]), text=v["name"])
+                    for v in variations
+                ]
+                self.variation_filter.value = None
+                self.variation_filter.disabled = False
+            else:
+                # Producto simple: no tiene variaciones
+                self.variation_filter.options = [
+                    ft.dropdown.Option(key="todas", text=DATA_FILTER_VARIATION_ALL)
+                ]
+                self.variation_filter.value = None
+                self.variation_filter.disabled = True
+
+        self._apply_filters_and_render()
+
     def _apply_filters_and_render(self) -> None:
         """
-        Aplica los filtros client-side (precio) y actualiza la tabla.
+        Aplica todos los filtros client-side y actualiza la tabla.
 
-        No llama a la API — opera sobre ``_all_products`` ya cargados.
-        Reinicia la paginación al primer página al cambiar el filtro de precio.
+        Orden de precedencia:
+        1. ID exacto — si hay valor, ignora el resto de filtros de producto.
+        2. Variación específica — filtra por ID de variación.
+        3. Producto padre — muestra el padre + todas sus variaciones.
+        4. Precio mínimo / máximo.
+        5. Rango de fechas.
         """
-        products = self._all_products
+        products = list(self._all_products)
 
+        id_raw = (self.id_filter.value or "").strip()
+        if id_raw:
+            # Prioridad máxima: ID exacto
+            try:
+                target_id = int(id_raw)
+                products = [p for p in products if p.get("id") == target_id]
+            except ValueError:
+                products = []
+        else:
+            # Filtro por variación específica (tiene prioridad sobre el padre)
+            variation_val = self.variation_filter.value
+            if variation_val and variation_val != "todas":
+                variation_id = int(variation_val)
+                products = [p for p in products if p.get("id") == variation_id]
+            else:
+                # Filtro por producto padre
+                parent_val = self.parent_filter.value
+                if parent_val and parent_val != "todos":
+                    parent_id = int(parent_val)
+                    # Incluir el padre mismo + todas sus variaciones
+                    products = [
+                        p for p in products
+                        if p.get("id") == parent_id or p.get("parent") == parent_id
+                    ]
+
+        # Filtro de precio (client-side, siempre aplicado)
         try:
             if self.price_from.value:
                 price_min = float(self.price_from.value)
@@ -294,6 +377,15 @@ class DataPage(ft.View):
         except ValueError:
             notify_error(self._pg, "Los valores de precio deben ser números.")
             return
+
+        # Filtro de fechas (client-side)
+        if self.date_from.value and self.date_to.value:
+            d_from = self.date_from.value.date() if hasattr(self.date_from.value, "date") else self.date_from.value
+            d_to   = self.date_to.value.date()   if hasattr(self.date_to.value,   "date") else self.date_to.value
+            products = [
+                p for p in products
+                if d_from <= date.fromisoformat((p.get("date_created") or "")[:10]) <= d_to
+            ]
 
         self._filtered_products = products
         self._current_page = 0
@@ -363,17 +455,16 @@ class DataPage(ft.View):
     # ------------------------------------------------------------------
 
     def _export_csv(self, e: ft.ControlEvent) -> None:
+        """Dispara la exportación CSV como tarea async."""
+        asyncio.create_task(self._export_csv_async())
+
+    async def _export_csv_async(self) -> None:
         """
-        Exporta los productos visibles actualmente a un archivo CSV.
+        Exporta los productos visibles a CSV.
 
-        Genera el CSV en memoria, lo guarda en el directorio de descargas
-        del usuario y notifica el resultado.
-
-        El archivo se llama ``woodash_productos.csv`` y contiene las mismas
-        columnas que la tabla: ID, Producto, Tipo, Precio, Fecha.
-
-        Args:
-            e: Evento de click del botón.
+        En desktop abre un diálogo "Guardar como" y escribe el archivo.
+        En web y Android, ``save_file(src_bytes=...)`` dispara la descarga
+        directamente sin necesidad de escribir en el filesystem del dispositivo.
         """
         products = getattr(self, "_filtered_products", self._all_products)
         if not products:
@@ -396,9 +487,24 @@ class DataPage(ft.View):
                     (p.get("date_created") or "").split("T")[0],
                 ])
 
-            # Guardar en el directorio home del usuario
-            csv_path = Path.home() / "woodash_productos.csv"
-            csv_path.write_text(output.getvalue(), encoding="utf-8-sig")  # BOM para Excel
-            notify_success(self._pg, f"{DATA_EXPORT_CSV_SUCCESS}\n{csv_path}")
+            csv_bytes = output.getvalue().encode("utf-8-sig")  # BOM para Excel
+
+            # save_file con src_bytes funciona en web, Android e iOS.
+            # En desktop devuelve la ruta elegida y hay que escribir el archivo.
+            save_path = await self._file_picker.save_file(
+                dialog_title="Guardar productos como CSV",
+                file_name="woodash_productos.csv",
+                allowed_extensions=["csv"],
+                src_bytes=csv_bytes,
+            )
+
+            # En desktop save_path es la ruta; en web/Android es None
+            # porque el sistema ya gestionó la descarga con src_bytes.
+            if save_path:
+                Path(save_path).write_bytes(csv_bytes)
+                notify_success(self._pg, f"{DATA_EXPORT_CSV_SUCCESS}\n{save_path}")
+            else:
+                notify_success(self._pg, DATA_EXPORT_CSV_SUCCESS)
+
         except Exception as exc:
             notify_error(self._pg, f"{DATA_EXPORT_CSV_ERROR}\n{exc}")

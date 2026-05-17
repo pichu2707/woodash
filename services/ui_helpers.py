@@ -4,10 +4,9 @@ Helpers de interfaz de usuario para WooDash.
 Centraliza los patrones repetitivos de UI que aparecen en todas las vistas:
 notificaciones de error, indicadores de carga y navegación con guardia.
 
-En Flet 0.85 el API correcto para mostrar un SnackBar es:
-    page.show_dialog(ft.SnackBar(...))
-
-``page.open()`` fue eliminado. ``page.show_snack_bar`` tampoco existe.
+SnackBar en Flet 0.85:
+- behavior=FLOATING + margin para que aparezca abajo en móvil, no en el lateral.
+- page.show_dialog() es el método correcto para mostrarlo.
 """
 
 from __future__ import annotations
@@ -16,68 +15,51 @@ import asyncio
 
 import flet as ft
 
+_SNACK_MARGIN = ft.Margin(left=16, right=16, top=0, bottom=16)
+
+
+def _snack(message: str, bgcolor: str, *, icon: str | None = None) -> ft.SnackBar:
+    """Construye un SnackBar flotante que aparece abajo en todas las plataformas."""
+    content: ft.Control
+    if icon:
+        content = ft.Row(
+            controls=[
+                ft.Icon(icon, color=ft.Colors.WHITE, size=18),
+                ft.Text(message, color=ft.Colors.WHITE, expand=True),
+            ],
+            spacing=8,
+            tight=True,
+        )
+    else:
+        content = ft.Text(message, color=ft.Colors.WHITE)
+
+    return ft.SnackBar(
+        content=content,
+        bgcolor=bgcolor,
+        behavior=ft.SnackBarBehavior.FLOATING,
+        margin=_SNACK_MARGIN,
+        duration=3000,
+    )
+
 
 def notify_error(page: ft.Page, message: str) -> None:
-    """
-    Muestra una notificación de error al usuario.
-
-    Presenta un ``SnackBar`` con fondo rojo en la parte inferior de la pantalla.
-
-    Args:
-        page: Instancia de ``ft.Page`` donde mostrar la notificación.
-        message: Texto comprensible para el usuario final.
-    """
-    page.show_dialog(
-        ft.SnackBar(
-            content=ft.Text(message, color=ft.Colors.WHITE),
-            bgcolor=ft.Colors.RED_700,
-        )
-    )
+    """Muestra una notificación de error en la parte inferior de la pantalla."""
+    page.show_dialog(_snack(message, ft.Colors.RED_700, icon=ft.Icons.ERROR_OUTLINE))
 
 
 def notify_success(page: ft.Page, message: str) -> None:
-    """
-    Muestra una notificación de éxito al usuario.
-
-    Presenta un ``SnackBar`` con fondo verde.
-
-    Args:
-        page: Instancia de ``ft.Page`` donde mostrar la notificación.
-        message: Texto informativo a mostrar.
-    """
-    page.show_dialog(
-        ft.SnackBar(
-            content=ft.Text(message, color=ft.Colors.WHITE),
-            bgcolor=ft.Colors.GREEN_700,
-        )
-    )
+    """Muestra una notificación de éxito en la parte inferior de la pantalla."""
+    page.show_dialog(_snack(message, ft.Colors.GREEN_700, icon=ft.Icons.CHECK_CIRCLE_OUTLINE))
 
 
 def notify_info(page: ft.Page, message: str) -> None:
-    """
-    Muestra una notificación informativa neutra al usuario.
-
-    Args:
-        page: Instancia de ``ft.Page`` donde mostrar la notificación.
-        message: Texto informativo a mostrar.
-    """
-    page.show_dialog(
-        ft.SnackBar(
-            content=ft.Text(message),
-        )
-    )
+    """Muestra una notificación informativa en la parte inferior de la pantalla."""
+    page.show_dialog(_snack(message, ft.Colors.BLUE_GREY_700, icon=ft.Icons.INFO_OUTLINE))
 
 
 def require_auth(page: ft.Page) -> bool:
     """
     Comprueba si hay sesión activa y redirige al login si no la hay.
-
-    Patrón de guardia para usar al inicio de las vistas protegidas.
-    Devuelve ``True`` si hay sesión y la vista puede continuar cargando.
-    Devuelve ``False`` y navega a ``/`` si no hay sesión.
-
-    Args:
-        page: Instancia de ``ft.Page`` con acceso al estado de sesión.
 
     Returns:
         ``True`` si hay sesión autenticada, ``False`` si se redirigió al login.

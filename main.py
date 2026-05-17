@@ -39,6 +39,12 @@ async def main(page: ft.Page) -> None:
     if _DEMO_MODE:
         AppState.activate_demo(page)
 
+    # FilePicker global — registrado una sola vez en el overlay de la página.
+    # DataPage lo recibe como referencia para evitar acumulación en el overlay
+    # al navegar varias veces a /data.
+    _file_picker = ft.FilePicker()
+    page.overlay.append(_file_picker)
+
     _demo_landed = False
 
     def _load_route() -> None:
@@ -73,7 +79,7 @@ async def main(page: ft.Page) -> None:
         elif page.route == "/dashboard":
             view = DashboardPage(page)
         elif page.route == "/data":
-            view = DataPage(page)
+            view = DataPage(page, file_picker=_file_picker)
         elif page.route == "/analytics":
             view = AnalyticsPage(page)
         else:
@@ -105,4 +111,8 @@ async def main(page: ft.Page) -> None:
 
 
 if __name__ == "__main__":
-    ft.run(main, view=ft.AppView.WEB_BROWSER, port=8888)
+    import sys
+    # En web/desktop se arranca con el browser; en móvil (APK/IPA) Flet
+    # ignora el argumento `view` — el entrypoint es el mismo binario.
+    _view = ft.AppView.WEB_BROWSER if sys.platform != "android" else None
+    ft.run(main, view=_view, port=8888)
