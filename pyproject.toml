@@ -1,6 +1,6 @@
 [project]
 name = "woodash"
-version = "0.1.0"
+version = "0.1.1"
 description = "App móvil de analítica en tiempo real para tiendas WooCommerce"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -42,7 +42,7 @@ dev = [
 # =============================================================================
 [tool.commitizen]
 name = "cz_conventional_commits"
-version = "0.1.0"
+version = "0.1.1"
 version_provider = "pep621"
 version_files = [
     "pyproject.toml:version",

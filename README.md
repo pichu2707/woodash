@@ -1,6 +1,6 @@
 # WooDash
 
-![Versión](https://img.shields.io/badge/versión-0.1.0-blue)
+![Versión](https://img.shields.io/badge/versión-0.1.1-blue)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![Flet](https://img.shields.io/badge/flet-0.85.1-purple)
 ![Estado](https://img.shields.io/badge/estado-en%20desarrollo-yellow)
