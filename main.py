@@ -3,9 +3,19 @@ Módulo principal de WooDash.
 
 Punto de entrada de la aplicación. Carga las variables de entorno,
 configura la página raíz de Flet y arranca el router.
+
+Modo demo
+---------
+Para explorar la app con datos ficticios sin necesidad de una tienda real::
+
+    WOODASH_DEMO=true uv run python main.py
+
+O añadir ``WOODASH_DEMO=true`` al archivo ``.env``.
+En modo demo la app salta directamente al dashboard sin pedir credenciales.
 """
 
 import asyncio
+import os
 
 import flet as ft
 from dotenv import load_dotenv
@@ -18,37 +28,61 @@ from services.app_state import AppState
 
 load_dotenv()
 
+_DEMO_MODE = os.getenv("WOODASH_DEMO", "").lower() in ("true", "1", "yes")
+
 
 async def main(page: ft.Page) -> None:
-    """
-    Configura e inicializa la aplicación WooDash.
-
-    Es async porque restaura credenciales desde ``shared_preferences``
-    (API async de Flet 0.85) antes de cargar la primera vista.
-
-    Args:
-        page: Instancia de ``ft.Page`` inyectada por Flet.
-    """
-    page.title = "WooDash"
+    page.title = "WooDash" + (" — DEMO" if _DEMO_MODE else "")
     page.padding = 20
     page.theme_mode = ft.ThemeMode.LIGHT
 
-    # Restaurar sesión previa desde shared_preferences (async obligatorio)
-    await AppState.restore_from_preferences(page)
+    if _DEMO_MODE:
+        AppState.activate_demo(page)
+
+    _demo_landed = False
 
     def _load_route() -> None:
-        """Carga la vista correspondiente a la ruta activa."""
+        nonlocal _demo_landed
+
+        # En demo mode, la primera carga SIEMPRE va al dashboard,
+        # incluso si Flet restaura un hash viejo del browser
+        if _DEMO_MODE and not _demo_landed:
+            _demo_landed = True
+            page.route = "/dashboard"
+
         page.views.clear()
 
-        if page.route == "/":
-            page.views.append(LoginPage(page))
-        elif page.route == "/dashboard":
-            page.views.append(DashboardPage(page))
-        elif page.route == "/data":
-            page.views.append(DataPage(page))
-        elif page.route == "/analytics":
-            page.views.append(AnalyticsPage(page))
+        # Banner de demo visible en todas las vistas
+        demo_banner = (
+            ft.Container(
+                content=ft.Text(
+                    "⚠️  MODO DEMO — datos ficticios, sin conexión real",
+                    size=12,
+                    color=ft.Colors.WHITE,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+                bgcolor=ft.Colors.ORANGE_700,
+                padding=ft.Padding(left=8, top=8, right=8, bottom=8),
+                expand=True,
+            )
+            if _DEMO_MODE else None
+        )
 
+        if page.route == "/":
+            view = LoginPage(page)
+        elif page.route == "/dashboard":
+            view = DashboardPage(page)
+        elif page.route == "/data":
+            view = DataPage(page)
+        elif page.route == "/analytics":
+            view = AnalyticsPage(page)
+        else:
+            view = LoginPage(page)
+
+        if demo_banner:
+            view.controls.insert(0, demo_banner)
+
+        page.views.append(view)
         page.update()
 
     def route_change(e: ft.RouteChangeEvent) -> None:
@@ -66,6 +100,7 @@ async def main(page: ft.Page) -> None:
     page.on_route_change = route_change
     page.on_view_pop = view_pop
 
+    # Cargar la vista inicial
     _load_route()
 
 

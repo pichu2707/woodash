@@ -51,11 +51,36 @@ class AppState:
 
     service: WooCommerceService | None = field(default=None)
     credentials: WooCredentials | None = field(default=None)
+    is_demo: bool = field(default=False)
 
     @property
     def is_authenticated(self) -> bool:
-        """``True`` si hay servicio instanciado activo."""
+        """``True`` si hay servicio instanciado activo (real o demo)."""
         return self.service is not None
+
+    @classmethod
+    def activate_demo(cls, page: ft.Page) -> "AppState":
+        """
+        Activa el modo demo: instancia ``DemoService`` y lo registra en sesión.
+
+        Llama a esto desde ``main`` cuando ``WOODASH_DEMO=true``.
+        Las páginas reciben el ``DemoService`` exactamente igual que el real.
+
+        Args:
+            page: Instancia de ``ft.Page``.
+
+        Returns:
+            ``AppState`` con el servicio de demo activo.
+        """
+        from services.demo_service import DemoService
+        demo = DemoService()
+        state = cls(
+            service=demo,       # type: ignore[arg-type]
+            credentials=demo.credentials,
+            is_demo=True,
+        )
+        page.session.store.set(_SESSION_KEY, state)
+        return state
 
     # ------------------------------------------------------------------
     # Fábrica — leer/escribir en page.session.store (síncrono)

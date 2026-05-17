@@ -79,7 +79,7 @@ class DashboardPage(ft.View):
             return
 
         self._service = AppState.from_page(page).service
-        self._load_data()
+        asyncio.create_task(self._deferred_load())
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -141,6 +141,11 @@ class DashboardPage(ft.View):
     # ------------------------------------------------------------------
     # Carga y construcción de datos
     # ------------------------------------------------------------------
+
+    async def _deferred_load(self) -> None:
+        """Espera a que la vista esté montada y luego carga datos."""
+        await asyncio.sleep(0)
+        self._load_data()
 
     def _load_data(self) -> None:
         """

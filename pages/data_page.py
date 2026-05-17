@@ -97,7 +97,7 @@ class DataPage(ft.View):
 
         self._state = AppState.from_page(page)
         self._service = self._state.service
-        self._load_parent_products()
+        asyncio.create_task(self._deferred_load_parents())
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -123,8 +123,6 @@ class DataPage(ft.View):
             first_date=date(2000, 1, 1),
             last_date=date(2100, 12, 31),
         )
-        page.overlay.extend([self.date_from, self.date_to])
-
         self.price_from = ft.TextField(
             label=DATA_FILTER_PRICE_FROM,
             width=150,
@@ -135,10 +133,10 @@ class DataPage(ft.View):
             width=150,
             on_change=lambda _: self._apply_filters_and_render(),
         )
-        self.parent_filter = ft.Dropdown(
+        self.parent_filter = ft.DropdownM2(
             label=DATA_FILTER_PARENT_PLACEHOLDER,
             width=300,
-            options=[ft.dropdown.Option("todos", DATA_FILTER_PARENT_ALL)],
+            options=[ft.dropdownm2.Option(key="todos", text=DATA_FILTER_PARENT_ALL)],
             on_change=lambda _: self._fetch_and_render(),
         )
 
@@ -148,8 +146,8 @@ class DataPage(ft.View):
                     ft.Row(
                         controls=[
                             ft.Text(DATA_FILTER_DATE_LABEL),
-                            ft.TextButton(DATA_FILTER_DATE_FROM, on_click=lambda _: self.date_from.pick_date()),
-                            ft.TextButton(DATA_FILTER_DATE_TO, on_click=lambda _: self.date_to.pick_date()),
+                            ft.TextButton(DATA_FILTER_DATE_FROM, on_click=lambda _: self._pg.show_dialog(self.date_from)),
+                            ft.TextButton(DATA_FILTER_DATE_TO, on_click=lambda _: self._pg.show_dialog(self.date_to)),
                         ]
                     ),
                     ft.Row(controls=[self.price_from, self.price_to]),
@@ -157,7 +155,7 @@ class DataPage(ft.View):
                 ],
                 spacing=20,
             ),
-            padding=ft.Padding(all=20),
+            padding=ft.Padding(left=20, top=20, right=20, bottom=20),
         )
 
     def _build_pagination(self) -> ft.Row:
@@ -229,6 +227,11 @@ class DataPage(ft.View):
     # Carga y filtrado de datos
     # ------------------------------------------------------------------
 
+    async def _deferred_load_parents(self) -> None:
+        """Espera a que la vista esté montada y luego carga productos padre."""
+        await asyncio.sleep(0)
+        self._load_parent_products()
+
     def _load_parent_products(self) -> None:
         """Carga los productos padre en el dropdown de filtro."""
         if not self._service:
@@ -236,8 +239,8 @@ class DataPage(ft.View):
         try:
             products = self._service.get_parent_products()
             self.parent_filter.options = [
-                ft.dropdown.Option("todos", DATA_FILTER_PARENT_ALL)
-            ] + [ft.dropdown.Option(str(p["id"]), p["name"]) for p in products]
+                ft.dropdownm2.Option(key="todos", text=DATA_FILTER_PARENT_ALL)
+            ] + [ft.dropdownm2.Option(key=str(p["id"]), text=p["name"]) for p in products]
             self.update()
         except Exception as exc:
             notify_error(self._pg, str(exc))

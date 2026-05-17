@@ -127,43 +127,23 @@ class DateRangePicker(ft.Column):
             spacing=10,
         )
 
-    def did_mount(self) -> None:
-        """
-        Hook de ciclo de vida que se ejecuta al añadir el componente a la página.
-
-        Registra ambos `DatePicker` en `page.overlay`. Esto es necesario porque
-        Flet requiere que los diálogos y pickers estén en el overlay de la página
-        para poder superponerse al resto del contenido.         Se hace aquí y no en
-        `__init__` para garantizar que `page` ya está completamente inicializada.
-        """
-        self._page.overlay.extend([self.start_date_picker, self.end_date_picker])
-        self._page.update()
-
     def open_start_date_picker(self, e: ft.ControlEvent) -> None:
         """
         Abre el selector de fecha de inicio.
 
-        Llama a `pick_date()` en el `DatePicker` de inicio, lo que lanza
-        el diálogo nativo del sistema sobre la vista actual.
-
         Args:
             e: Evento de click del campo de texto. No se usa directamente.
         """
-        self.start_date_picker.pick_date()
-        self._page.update()
+        self._page.show_dialog(self.start_date_picker)
 
     def open_end_date_picker(self, e: ft.ControlEvent) -> None:
         """
         Abre el selector de fecha de fin.
 
-        Llama a `pick_date()` en el `DatePicker` de fin, lo que lanza
-        el diálogo nativo del sistema sobre la vista actual.
-
         Args:
             e: Evento de click del campo de texto. No se usa directamente.
         """
-        self.end_date_picker.pick_date()
-        self._page.update()
+        self._page.show_dialog(self.end_date_picker)
 
     def update_start_date(self, e: ft.ControlEvent) -> None:
         """

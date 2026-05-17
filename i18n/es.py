@@ -20,6 +20,9 @@ Convención de nombres:
 APP_NAME = "WooDash"
 APP_TAGLINE = "Analítica WooCommerce en tiempo real"
 
+# Modo demo
+DEMO_BANNER = "MODO DEMO — datos ficticios, sin conexión real"
+
 # =============================================================================
 # LoginPage  (/))
 # =============================================================================
