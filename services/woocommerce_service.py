@@ -17,7 +17,7 @@ solo llama a métodos de negocio y recibe datos o excepciones.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 # Excepciones propias del servicio
 # ---------------------------------------------------------------------------
+
 
 class WooConnectionError(Exception):
     """
@@ -56,6 +57,7 @@ class WooRequestError(Exception):
 # ---------------------------------------------------------------------------
 # Dataclass de credenciales
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class WooCredentials:
@@ -90,7 +92,7 @@ class WooCredentials:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, str]) -> "WooCredentials":
+    def from_dict(cls, data: dict[str, str]) -> WooCredentials:
         """
         Reconstruye las credenciales desde un diccionario plano.
 
@@ -114,6 +116,7 @@ class WooCredentials:
 # ---------------------------------------------------------------------------
 # Servicio principal
 # ---------------------------------------------------------------------------
+
 
 class WooCommerceService:
     """
@@ -152,7 +155,7 @@ class WooCommerceService:
         )
 
     @classmethod
-    def connect(cls, credentials: WooCredentials) -> "WooCommerceService":
+    def connect(cls, credentials: WooCredentials) -> WooCommerceService:
         """
         Crea una instancia validando que las credenciales son correctas.
 
@@ -174,8 +177,7 @@ class WooCommerceService:
             response = service._api.get(cls._TEST_ENDPOINT, params={"per_page": 1})
             if response.status_code != 200:
                 raise WooConnectionError(
-                    f"Credenciales incorrectas o tienda inaccesible "
-                    f"(HTTP {response.status_code})"
+                    f"Credenciales incorrectas o tienda inaccesible (HTTP {response.status_code})"
                 )
         except WooConnectionError:
             raise
@@ -196,7 +198,7 @@ class WooCommerceService:
         parent_id: int | None = None,
         price_min: float | None = None,
         price_max: float | None = None,
-        page: "ft.Page | None" = None,
+        page: ft.Page | None = None,
     ) -> list[dict[str, Any]]:
         """
         Devuelve la lista de productos con filtros opcionales.
@@ -235,6 +237,7 @@ class WooCommerceService:
             # Sin red — devolver caché si existe
             if page is not None:
                 from services.app_state import AppState
+
                 cached = AppState.load_cache(page, "cache_products")
                 if cached:
                     return cached
@@ -243,18 +246,13 @@ class WooCommerceService:
         # Guardar en caché
         if page is not None:
             from services.app_state import AppState
+
             AppState.save_cache(page, "cache_products", products)
 
         if price_min is not None:
-            products = [
-                p for p in products
-                if float(p.get("price") or 0) >= price_min
-            ]
+            products = [p for p in products if float(p.get("price") or 0) >= price_min]
         if price_max is not None:
-            products = [
-                p for p in products
-                if float(p.get("price") or 0) <= price_max
-            ]
+            products = [p for p in products if float(p.get("price") or 0) <= price_max]
 
         return products
 
@@ -284,7 +282,7 @@ class WooCommerceService:
         date_from: date | None = None,
         date_to: date | None = None,
         status: str = "completed",
-        page: "ft.Page | None" = None,
+        page: ft.Page | None = None,
     ) -> list[dict[str, Any]]:
         """
         Devuelve la lista de pedidos con filtros opcionales.
@@ -314,6 +312,7 @@ class WooCommerceService:
         except Exception:
             if page is not None:
                 from services.app_state import AppState
+
                 cached = AppState.load_cache(page, "cache_orders")
                 if cached:
                     return cached
@@ -321,6 +320,7 @@ class WooCommerceService:
 
         if page is not None:
             from services.app_state import AppState
+
             AppState.save_cache(page, "cache_orders", orders)
 
         return orders

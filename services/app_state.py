@@ -30,8 +30,8 @@ from services.woocommerce_service import WooCommerceService, WooCredentials
 _SESSION_KEY = "app_state"
 
 # Claves en shared_preferences — tipos básicos (str)
-_PREF_URL    = "wc_url"
-_PREF_KEY    = "wc_consumer_key"
+_PREF_URL = "wc_url"
+_PREF_KEY = "wc_consumer_key"
 _PREF_SECRET = "wc_consumer_secret"
 
 
@@ -59,7 +59,7 @@ class AppState:
         return self.service is not None
 
     @classmethod
-    def activate_demo(cls, page: ft.Page) -> "AppState":
+    def activate_demo(cls, page: ft.Page) -> AppState:
         """
         Activa el modo demo: instancia ``DemoService`` y lo registra en sesión.
 
@@ -73,9 +73,10 @@ class AppState:
             ``AppState`` con el servicio de demo activo.
         """
         from services.demo_service import DemoService
+
         demo = DemoService()
         state = cls(
-            service=demo,       # type: ignore[arg-type]
+            service=demo,  # type: ignore[arg-type]
             credentials=demo.credentials,
             is_demo=True,
         )
@@ -87,7 +88,7 @@ class AppState:
     # ------------------------------------------------------------------
 
     @classmethod
-    def from_page(cls, page: ft.Page) -> "AppState":
+    def from_page(cls, page: ft.Page) -> AppState:
         """
         Obtiene el ``AppState`` de la sesión o crea uno vacío.
 
@@ -163,8 +164,8 @@ class AppState:
             page: Instancia de ``ft.Page``.
         """
         if self.credentials:
-            await page.shared_preferences.set(_PREF_URL,    self.credentials.url)
-            await page.shared_preferences.set(_PREF_KEY,    self.credentials.consumer_key)
+            await page.shared_preferences.set(_PREF_URL, self.credentials.url)
+            await page.shared_preferences.set(_PREF_KEY, self.credentials.consumer_key)
             await page.shared_preferences.set(_PREF_SECRET, self.credentials.consumer_secret)
 
     async def logout(self, page: ft.Page) -> None:
@@ -180,7 +181,7 @@ class AppState:
         await page.shared_preferences.remove(_PREF_SECRET)
 
     @classmethod
-    async def restore_from_preferences(cls, page: ft.Page) -> "AppState":
+    async def restore_from_preferences(cls, page: ft.Page) -> AppState:
         """
         Recupera credenciales de ``shared_preferences`` y reconstruye el servicio.
 
@@ -196,14 +197,12 @@ class AppState:
         """
         state = cls()
         try:
-            url    = await page.shared_preferences.get(_PREF_URL)
-            key    = await page.shared_preferences.get(_PREF_KEY)
+            url = await page.shared_preferences.get(_PREF_URL)
+            key = await page.shared_preferences.get(_PREF_KEY)
             secret = await page.shared_preferences.get(_PREF_SECRET)
 
             if url and key and secret:
-                credentials = WooCredentials(
-                    url=url, consumer_key=key, consumer_secret=secret
-                )
+                credentials = WooCredentials(url=url, consumer_key=key, consumer_secret=secret)
                 # Reconstruye sin validar red (no llama a .connect())
                 state.service = WooCommerceService(credentials)
                 state.credentials = credentials
@@ -231,6 +230,7 @@ class AppState:
             data: Lista de dicts devuelta por la API.
         """
         import json
+
         try:
             serialized = [json.dumps(item) for item in data[:50]]
             await page.shared_preferences.set(key, serialized)
@@ -246,6 +246,7 @@ class AppState:
             Lista de dicts si existe la caché, lista vacía si no.
         """
         import json
+
         try:
             raw = await page.shared_preferences.get(key)
             if isinstance(raw, list):

@@ -31,17 +31,30 @@ from typing import Any
 
 from services.woocommerce_service import WooCredentials
 
-
 # ---------------------------------------------------------------------------
 # Catálogo de datos ficticios
 # ---------------------------------------------------------------------------
 
 _PRODUCT_NAMES = [
-    "Camiseta Básica Algodón", "Pantalón Chino Slim", "Vestido Floral Verano",
-    "Sudadera Oversize", "Camisa Lino Manga Larga", "Falda Midi Plisada",
-    "Chaqueta Vaquera", "Abrigo Lana Doble Faz",
+    "Camiseta Básica Algodón",
+    "Pantalón Chino Slim",
+    "Vestido Floral Verano",
+    "Sudadera Oversize",
+    "Camisa Lino Manga Larga",
+    "Falda Midi Plisada",
+    "Chaqueta Vaquera",
+    "Abrigo Lana Doble Faz",
 ]
-_PRODUCT_TYPES = ["simple", "variable", "simple", "simple", "variable", "simple", "simple", "variable"]
+_PRODUCT_TYPES = [
+    "simple",
+    "variable",
+    "simple",
+    "simple",
+    "variable",
+    "simple",
+    "simple",
+    "variable",
+]
 _PRODUCT_PRICES = [19.95, 39.95, 29.95, 34.95, 45.95, 24.95, 59.95, 129.95]
 # Categorías por producto (mismo índice que _PRODUCT_NAMES)
 _PRODUCT_CATEGORIES = [
@@ -57,16 +70,23 @@ _PRODUCT_CATEGORIES = [
 
 # Variaciones por producto variable: (sufijo_nombre, precio)
 _VARIATIONS: dict[str, list[tuple[str, float]]] = {
-    "Pantalón Chino Slim":      [("Talla S", 39.95), ("Talla M", 39.95), ("Talla L", 44.95)],
-    "Camisa Lino Manga Larga":  [("Blanco", 45.95),  ("Azul",   45.95),  ("Verde",  49.95)],
-    "Abrigo Lana Doble Faz":    [("Camel",  129.95), ("Negro", 129.95),  ("Gris",  139.95)],
+    "Pantalón Chino Slim": [("Talla S", 39.95), ("Talla M", 39.95), ("Talla L", 44.95)],
+    "Camisa Lino Manga Larga": [("Blanco", 45.95), ("Azul", 45.95), ("Verde", 49.95)],
+    "Abrigo Lana Doble Faz": [("Camel", 129.95), ("Negro", 129.95), ("Gris", 139.95)],
 }
 
 _ORDER_STATUSES = ["completed", "completed", "completed", "processing", "pending", "refunded"]
 _CUSTOMER_NAMES = [
-    ("Ana", "García"), ("Carlos", "Martínez"), ("Laura", "López"),
-    ("Miguel", "Sánchez"), ("Sara", "Fernández"), ("Pablo", "Gómez"),
-    ("Elena", "Díaz"), ("Javier", "Ruiz"), ("Marta", "Moreno"), ("Raúl", "Jiménez"),
+    ("Ana", "García"),
+    ("Carlos", "Martínez"),
+    ("Laura", "López"),
+    ("Miguel", "Sánchez"),
+    ("Sara", "Fernández"),
+    ("Pablo", "Gómez"),
+    ("Elena", "Díaz"),
+    ("Javier", "Ruiz"),
+    ("Marta", "Moreno"),
+    ("Raúl", "Jiménez"),
 ]
 _CITIES = ["Madrid", "Barcelona", "Valencia", "Sevilla", "Bilbao", "Málaga", "Zaragoza"]
 
@@ -95,34 +115,38 @@ def _make_products(n: int = 8) -> list[dict[str, Any]]:
         base_price = _PRODUCT_PRICES[i % len(_PRODUCT_PRICES)]
 
         categories = _PRODUCT_CATEGORIES[i % len(_PRODUCT_CATEGORIES)]
-        products.append({
-            "id": parent_id,
-            "name": name,
-            "type": product_type,
-            "price": str(base_price),
-            "regular_price": str(base_price),
-            "date_created": _fmt_date(created),
-            "parent": 0,
-            "status": "publish",
-            "stock_quantity": random.randint(5, 50),
-            "categories": categories,
-        })
+        products.append(
+            {
+                "id": parent_id,
+                "name": name,
+                "type": product_type,
+                "price": str(base_price),
+                "regular_price": str(base_price),
+                "date_created": _fmt_date(created),
+                "parent": 0,
+                "status": "publish",
+                "stock_quantity": random.randint(5, 50),
+                "categories": categories,
+            }
+        )
 
         # Generar variaciones para productos variables
         if product_type == "variable" and name in _VARIATIONS:
             for suffix, price in _VARIATIONS[name]:
-                products.append({
-                    "id": variation_id,
-                    "name": f"{name} — {suffix}",
-                    "type": "variation",
-                    "price": str(price),
-                    "regular_price": str(price),
-                    "date_created": _fmt_date(created),
-                    "parent": parent_id,
-                    "status": "publish",
-                    "stock_quantity": random.randint(1, 20),
-                    "categories": categories,
-                })
+                products.append(
+                    {
+                        "id": variation_id,
+                        "name": f"{name} — {suffix}",
+                        "type": "variation",
+                        "price": str(price),
+                        "regular_price": str(price),
+                        "date_created": _fmt_date(created),
+                        "parent": parent_id,
+                        "status": "publish",
+                        "stock_quantity": random.randint(1, 20),
+                        "categories": categories,
+                    }
+                )
                 variation_id += 1
 
     return products
@@ -145,9 +169,13 @@ def _make_orders(days: int = 30) -> list[dict[str, Any]]:
 
         # Más pedidos en fin de semana y entre semana media
         n_orders = random.choice(
-            [3, 4, 5] if weekday >= 4 else  # vie-dom
-            [1, 2, 3] if weekday == 0 else  # lunes (arrastre fin de semana)
-            [1, 2]                           # mar-jue
+            [3, 4, 5]
+            if weekday >= 4
+            # vie-dom
+            else [1, 2, 3]
+            if weekday == 0
+            # lunes (arrastre fin de semana)
+            else [1, 2]  # mar-jue
         )
 
         for _ in range(n_orders):
@@ -157,8 +185,7 @@ def _make_orders(days: int = 30) -> list[dict[str, Any]]:
             hour = random.randint(8, 22)
             minute = random.randint(0, 59)
             order_date = datetime(
-                current_date.year, current_date.month, current_date.day,
-                hour, minute, 0
+                current_date.year, current_date.month, current_date.day, hour, minute, 0
             )
 
             # Entre 1 y 3 productos por pedido
@@ -169,31 +196,35 @@ def _make_orders(days: int = 30) -> list[dict[str, Any]]:
                 idx = random.randint(0, len(_PRODUCT_NAMES) - 1)
                 qty = random.randint(1, 2)
                 price = _PRODUCT_PRICES[idx]
-                line_items.append({
-                    "id": random.randint(10000, 99999),
-                    "name": _PRODUCT_NAMES[idx],
-                    "product_id": 1000 + idx,
-                    "quantity": qty,
-                    "price": str(price),
-                    "total": str(round(price * qty, 2)),
-                })
+                line_items.append(
+                    {
+                        "id": random.randint(10000, 99999),
+                        "name": _PRODUCT_NAMES[idx],
+                        "product_id": 1000 + idx,
+                        "quantity": qty,
+                        "price": str(price),
+                        "total": str(round(price * qty, 2)),
+                    }
+                )
                 total += price * qty
 
-            orders.append({
-                "id": order_id,
-                "status": status,
-                "date_created": _fmt_date(order_date.date()),
-                "total": str(round(total, 2)),
-                "currency": "EUR",
-                "billing": {
-                    "first_name": first,
-                    "last_name": last,
-                    "city": city,
-                    "country": "ES",
-                    "email": f"{first.lower()}.{last.lower()}@ejemplo.com",
-                },
-                "line_items": line_items,
-            })
+            orders.append(
+                {
+                    "id": order_id,
+                    "status": status,
+                    "date_created": _fmt_date(order_date.date()),
+                    "total": str(round(total, 2)),
+                    "currency": "EUR",
+                    "billing": {
+                        "first_name": first,
+                        "last_name": last,
+                        "city": city,
+                        "country": "ES",
+                        "email": f"{first.lower()}.{last.lower()}@ejemplo.com",
+                    },
+                    "line_items": line_items,
+                }
+            )
             order_id += 1
 
     return sorted(orders, key=lambda o: o["date_created"], reverse=True)
@@ -202,6 +233,7 @@ def _make_orders(days: int = 30) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 # Servicio de demo
 # ---------------------------------------------------------------------------
+
 
 class DemoService:
     """
@@ -251,7 +283,8 @@ class DemoService:
 
         if date_from and date_to:
             products = [
-                p for p in products
+                p
+                for p in products
                 if date_from <= datetime.fromisoformat(p["date_created"]).date() <= date_to
             ]
         if parent_id is not None:
@@ -289,7 +322,8 @@ class DemoService:
 
         if date_from and date_to:
             orders = [
-                o for o in orders
+                o
+                for o in orders
                 if date_from <= datetime.fromisoformat(o["date_created"]).date() <= date_to
             ]
         if status and status != "any":

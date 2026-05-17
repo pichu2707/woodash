@@ -1,7 +1,7 @@
 # ROADMAP — WooDash
 
 > **Hoja de ruta técnica del proyecto**  
-> Última actualización: 2026-05-17 (Fase 3 completa + preparación móvil)  
+> Última actualización: 2026-05-17 (Fase 4 completa)  
 > Estado: En desarrollo activo
 
 ---
@@ -123,25 +123,32 @@
 
 ---
 
-### FASE 4 — Optimización de código
+### FASE 4 — Optimización de código ✅
 
 > Objetivo: Rendimiento, mantenibilidad y calidad
 
-- [ ] **4.1** Llamadas asíncronas a la API
-  - Todas las llamadas a WooCommerce son síncronas y bloquean el hilo de UI
-  - Usar `asyncio.to_thread()` para ejecutar las llamadas en un thread separado
+- [x] **4.1** Llamadas asíncronas a la API
+  - `asyncio.to_thread()` en `DashboardPage`, `DataPage` y `AnalyticsPage`
+  - `AnalyticsPage` lanza pedidos y productos en **paralelo** con `asyncio.gather`
+  - La UI ya no se congela mientras espera respuesta de red
 
-- [ ] **4.2** Eliminar dependencias no utilizadas
-  - Auditar `pyproject.toml` y eliminar paquetes que ya no se usan
+- [x] **4.2** Eliminar dependencias no utilizadas
+  - `plotly` eliminado de `pyproject.toml` (no se usaba desde la migración a flet-charts)
+  - `datos.py`, `app.py`, `prueba.py` eliminados (código legacy sin uso)
+  - `ruff` añadido al grupo `dev`
 
-- [ ] **4.3** Type hints completos en todo el código
+- [x] **4.3** Type hints completos en todo el código
+  - Corregidos automáticamente por `ruff --fix`: comillas innecesarias en anotaciones,
+    imports de `dataclasses.field` y `datetime.date` sin uso
 
-- [ ] **4.4** Linting y formateo
-  - Configurar `ruff` como linter/formatter en `pyproject.toml`
-  - Agregar `pre-commit` con `ruff check` y `ruff format`
+- [x] **4.4** Linting y formateo
+  - `ruff` configurado en `pyproject.toml` con reglas `E`, `W`, `F`, `I`, `UP`, `B`, `C4`, `RUF`
+  - 10 archivos reformateados, 28 errores resueltos (21 automáticos)
+  - Comandos: `uv run ruff check .` / `uv run ruff check . --fix` / `uv run ruff format .`
 
-- [ ] **4.5** Logging estructurado
-  - Reemplazar los `print()` restantes por `logging` con niveles apropiados
+- [x] **4.5** Eliminación de `print()` de debug
+  - Único `print()` en código activo eliminado de `filter_date.py`
+  - Resto estaban en archivos legacy ya borrados
 
 ---
 
@@ -183,10 +190,7 @@
 
 ## Deuda técnica pendiente
 
-| ID  | Descripción                                          | Archivo afectado  | Prioridad |
-| --- | ---------------------------------------------------- | ----------------- | --------- |
-| DT8 | Todas las llamadas a API son síncronas (bloquean UI) | todas las páginas | 🟡 Media  |
-| DT9 | `datos.py` es código legacy sin uso                  | `datos.py`        | 🟢 Baja   |
+Sin deuda técnica conocida en este momento.
 
 ---
 

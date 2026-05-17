@@ -38,9 +38,7 @@ LOGIN_ERROR_CONNECTION = "No se pudo conectar. Comprueba la URL y las credencial
 
 # -- Conexión rápida por link --------------------------------------------------
 LOGIN_LINK_SECTION_TITLE = "Conexión rápida"
-LOGIN_LINK_SECTION_SUBTITLE = (
-    "Pega el link que te generó WordPress o que recibiste por correo."
-)
+LOGIN_LINK_SECTION_SUBTITLE = "Pega el link que te generó WordPress o que recibiste por correo."
 LOGIN_LINK_FIELD_HINT = "woodash://connect?url=...&key=...&secret=..."
 LOGIN_LINK_BUTTON = "Conectar con link"
 LOGIN_LINK_SUCCESS = "Link válido. Conectando…"

@@ -20,7 +20,6 @@ Mejoras 3.3:
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
 from datetime import datetime, timedelta
 
 import flet as ft
@@ -28,10 +27,12 @@ import flet_charts as ftc
 import pandas as pd
 
 from i18n.es import (
-    ANALYTICS_TITLE, ANALYTICS_TOOLTIP_DATA,
-    ANALYTICS_CHART_PRICES, ANALYTICS_CHART_TYPES, ANALYTICS_CHART_DAILY,
     ANALYTICS_CHART_CATEGORIES,
-    ANALYTICS_CHART_DAILY_X, ANALYTICS_CHART_DAILY_Y,
+    ANALYTICS_CHART_DAILY,
+    ANALYTICS_CHART_PRICES,
+    ANALYTICS_CHART_TYPES,
+    ANALYTICS_TITLE,
+    ANALYTICS_TOOLTIP_DATA,
     ERROR_NO_CONNECTION,
 )
 from services.app_state import AppState
@@ -39,8 +40,12 @@ from services.ui_helpers import notify_error, require_auth
 
 # Paleta de colores para los gráficos
 _COLORS = [
-    ft.Colors.BLUE_400, ft.Colors.GREEN_400, ft.Colors.ORANGE_400,
-    ft.Colors.PURPLE_400, ft.Colors.RED_400, ft.Colors.TEAL_400,
+    ft.Colors.BLUE_400,
+    ft.Colors.GREEN_400,
+    ft.Colors.ORANGE_400,
+    ft.Colors.PURPLE_400,
+    ft.Colors.RED_400,
+    ft.Colors.TEAL_400,
 ]
 
 
@@ -74,12 +79,16 @@ class AnalyticsPage(ft.View):
                                 ft.IconButton(
                                     icon=ft.Icons.TABLE_CHART,
                                     tooltip=ANALYTICS_TOOLTIP_DATA,
-                                    on_click=lambda _: asyncio.create_task(page.push_route("/data")),
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/data")
+                                    ),
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.DASHBOARD,
                                     tooltip="Dashboard",
-                                    on_click=lambda _: asyncio.create_task(page.push_route("/dashboard")),
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/dashboard")
+                                    ),
                                 ),
                             ],
                             spacing=0,
@@ -98,7 +107,7 @@ class AnalyticsPage(ft.View):
             return
 
         self._service = AppState.from_page(page).service
-        asyncio.create_task(self._deferred_load())
+        asyncio.create_task(self._deferred_load())  # noqa: RUF006
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -144,18 +153,13 @@ class AnalyticsPage(ft.View):
     # ------------------------------------------------------------------
 
     async def _deferred_load(self) -> None:
-        """Espera a que la vista esté montada y luego carga datos."""
+        """
+        Espera a que la vista esté montada y carga los datos sin bloquear la UI.
+
+        Todas las llamadas a la API se ejecutan en threads separados con
+        ``asyncio.to_thread`` para no congelar el hilo principal de Flet.
+        """
         await asyncio.sleep(0)
-        self._load_data()
-
-    def _load_data(self) -> None:
-        """
-        Carga los pedidos completados de los últimos 30 días.
-
-        Usa ``WooCommerceService.get_orders`` con ``status="any"`` para
-        incluir todos los estados. Convierte la respuesta en un DataFrame
-        y genera los tres gráficos.
-        """
         if not self._service:
             notify_error(self._pg, ERROR_NO_CONNECTION)
             return
@@ -164,11 +168,16 @@ class AnalyticsPage(ft.View):
             end_date = datetime.now().date()
             start_date = (datetime.now() - timedelta(days=30)).date()
 
-            orders = self._service.get_orders(
-                date_from=start_date,
-                date_to=end_date,
-                status="any",
-                per_page=100,
+            # Lanzar pedidos y productos en paralelo
+            orders, products = await asyncio.gather(
+                asyncio.to_thread(
+                    self._service.get_orders,
+                    date_from=start_date,
+                    date_to=end_date,
+                    status="any",
+                    per_page=100,
+                ),
+                asyncio.to_thread(self._service.get_products, per_page=100),
             )
 
             if not orders:
@@ -182,11 +191,8 @@ class AnalyticsPage(ft.View):
             df["date_created"] = pd.to_datetime(df["date_created"])
             df["total"] = pd.to_numeric(df["total"], errors="coerce").fillna(0)
 
-            # Mapa product_id → lista de categorías para el gráfico de categorías
-            products = self._service.get_products(per_page=100)
             category_map: dict[int, list[str]] = {
-                p["id"]: [c["name"] for c in p.get("categories", [])]
-                for p in products
+                p["id"]: [c["name"] for c in p.get("categories", [])] for p in products
             }
 
             self._build_revenue_chart(df)
@@ -229,7 +235,9 @@ class AnalyticsPage(ft.View):
                         to_y=float(daily.iloc[i]),
                         width=16,
                         color=ft.Colors.BLUE_400,
-                        border_radius=ft.BorderRadius(top_left=4, top_right=4, bottom_left=0, bottom_right=0),
+                        border_radius=ft.BorderRadius(
+                            top_left=4, top_right=4, bottom_left=0, bottom_right=0
+                        ),
                     )
                 ],
             )
@@ -251,7 +259,8 @@ class AnalyticsPage(ft.View):
             ftc.ChartAxisLabel(
                 value=y_interval * i,
                 label=ft.Text(
-                    f"{y_interval * i / 1000:.1f}k" if y_interval * i >= 1000
+                    f"{y_interval * i / 1000:.1f}k"
+                    if y_interval * i >= 1000
                     else f"{int(y_interval * i)}",
                     size=9,
                     color=ft.Colors.GREY_600,
@@ -278,9 +287,7 @@ class AnalyticsPage(ft.View):
             ),
         )
 
-        self.charts_column.controls.append(
-            self._card(ANALYTICS_CHART_PRICES, chart)
-        )
+        self.charts_column.controls.append(self._card(ANALYTICS_CHART_PRICES, chart))
 
     def _build_orders_line_chart(self, df: pd.DataFrame) -> None:
         """
@@ -327,12 +334,12 @@ class AnalyticsPage(ft.View):
             height=220,
             bottom_axis=ftc.ChartAxis(labels=x_labels, show_labels=True),
             left_axis=ftc.ChartAxis(show_labels=True),
-            horizontal_grid_lines=ftc.ChartGridLines(interval=max(1, max_val / 4), color=ft.Colors.GREY_200),
+            horizontal_grid_lines=ftc.ChartGridLines(
+                interval=max(1, max_val / 4), color=ft.Colors.GREY_200
+            ),
         )
 
-        self.charts_column.controls.append(
-            self._card(ANALYTICS_CHART_DAILY, chart)
-        )
+        self.charts_column.controls.append(self._card(ANALYTICS_CHART_DAILY, chart))
 
     def _build_status_pie_chart(self, df: pd.DataFrame) -> None:
         """
@@ -357,7 +364,9 @@ class AnalyticsPage(ft.View):
                 title=f"{label}\n{count}",
                 color=_COLORS[i % len(_COLORS)],
                 radius=90,
-                title_style=ft.TextStyle(size=11, color=ft.Colors.WHITE, weight=ft.FontWeight.W_600),
+                title_style=ft.TextStyle(
+                    size=11, color=ft.Colors.WHITE, weight=ft.FontWeight.W_600
+                ),
             )
             for i, (label, count) in enumerate(status_counts.items())
         ]
@@ -370,9 +379,7 @@ class AnalyticsPage(ft.View):
             height=260,
         )
 
-        self.charts_column.controls.append(
-            self._card(ANALYTICS_CHART_TYPES, chart)
-        )
+        self.charts_column.controls.append(self._card(ANALYTICS_CHART_TYPES, chart))
 
     def _build_category_chart(
         self,
@@ -405,9 +412,7 @@ class AnalyticsPage(ft.View):
 
         # Ordenar de mayor a menor
         sorted_sales = sorted(sales.items(), key=lambda x: x[1], reverse=True)
-        categories = [s[0] for s in sorted_sales]
-        quantities = [s[1] for s in sorted_sales]
-        max_qty = quantities[0] or 1
+        max_qty = sorted_sales[0][1] or 1
 
         # Barras horizontales como filas de progreso — funciona en cualquier
         # ancho de pantalla sin que los nombres de categoría se pisen.
@@ -448,6 +453,4 @@ class AnalyticsPage(ft.View):
 
         chart = ft.Column(controls=rows, spacing=14, expand=True)
 
-        self.charts_column.controls.append(
-            self._card(ANALYTICS_CHART_CATEGORIES, chart)
-        )
+        self.charts_column.controls.append(self._card(ANALYTICS_CHART_CATEGORIES, chart))

@@ -74,6 +74,6 @@ def require_auth(page: ft.Page) -> bool:
 
     state = AppState.from_page(page)
     if not state.is_authenticated:
-        asyncio.create_task(page.push_route("/"))
+        asyncio.create_task(page.push_route("/"))  # noqa: RUF006
         return False
     return True

@@ -14,7 +14,6 @@ O añadir ``WOODASH_DEMO=true`` al archivo ``.env``.
 En modo demo la app salta directamente al dashboard sin pedir credenciales.
 """
 
-import asyncio
 import os
 
 import flet as ft
@@ -73,7 +72,8 @@ async def main(page: ft.Page) -> None:
                 padding=ft.Padding(left=8, top=8, right=8, bottom=8),
                 expand=True,
             )
-            if _DEMO_MODE else None
+            if _DEMO_MODE
+            else None
         )
 
         if page.route == "/":
@@ -114,6 +114,7 @@ async def main(page: ft.Page) -> None:
 
 if __name__ == "__main__":
     import sys
+
     # En web/desktop se arranca con el browser; en móvil (APK/IPA) Flet
     # ignora el argumento `view` — el entrypoint es el mismo binario.
     _view = ft.AppView.WEB_BROWSER if sys.platform != "android" else None

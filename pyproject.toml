@@ -8,7 +8,6 @@ dependencies = [
     "flet>=0.85.1",
     "woocommerce>=3.0.0",
     "pandas>=3.0.0",
-    "plotly>=6.7.0",
     "python-dotenv>=1.2.2",
     "flet-charts>=0.85.1",
 ]
@@ -19,6 +18,7 @@ dev = [
     "pytest-mock>=3.14.0",
     "commitizen>=4.0.0",
     "python-semantic-release>=9.0.0",
+    "ruff>=0.9.0",
 ]
 
 # =============================================================================
@@ -99,3 +99,35 @@ features     = "feat"
 bug_fixes    = "fix"
 performance  = "perf"
 reverts      = "revert"
+
+# =============================================================================
+# Ruff — linter y formatter
+# =============================================================================
+# Uso:
+#   uv run ruff check .        → detecta errores y malas prácticas
+#   uv run ruff check . --fix  → corrige automáticamente lo que puede
+#   uv run ruff format .       → formatea el código (reemplaza black)
+# =============================================================================
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = [".venv", "__pycache__", "scripts/"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes (imports no usados, variables no definidas…)
+    "I",   # isort (orden de imports)
+    "UP",  # pyupgrade (modernizar sintaxis a Python 3.12)
+    "B",   # flake8-bugbear (bugs comunes y malas prácticas)
+    "C4",  # flake8-comprehensions (simplificar list/dict comprehensions)
+    "RUF", # reglas propias de ruff
+]
+ignore = [
+    "E501",  # line too long — ruff format lo gestiona
+    "B008",  # do not perform function calls in default arguments (Flet lo necesita)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pages", "services", "i18n"]

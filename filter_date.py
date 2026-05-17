@@ -14,8 +14,9 @@ que es el patrón recomendado en Flet 1.0 para componentes reutilizables
 que no necesitan ser un tipo de control completamente nuevo.
 """
 
-import flet as ft
 import datetime
+
+import flet as ft
 
 
 class DateRangePicker(ft.Column):
@@ -196,4 +197,3 @@ class DateRangePicker(ft.Column):
         if self.start_date and self.end_date:
             if self._on_change_cb:
                 self._on_change_cb(self.start_date, self.end_date)
-                print(f"Range confirmed: {self.start_date} to {self.end_date}")

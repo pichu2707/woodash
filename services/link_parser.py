@@ -42,13 +42,13 @@ El link contiene las credenciales en texto plano. Medidas recomendadas:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import parse_qs, urlparse
 
 from services.woocommerce_service import WooCredentials
 
 # Scheme registrado para la app
 _WOODASH_SCHEME = "woodash"
-_WOODASH_HOST   = "connect"
+_WOODASH_HOST = "connect"
 
 
 @dataclass(frozen=True)
@@ -60,6 +60,7 @@ class ParsedLink:
         credentials: Credenciales extraídas del link, listas para usar
                      en ``WooCommerceService.connect``.
     """
+
     credentials: WooCredentials
 
 
@@ -121,8 +122,7 @@ def parse_connection_link(raw: str) -> ParsedLink:
     # Validar host (acción)
     if parsed.netloc.lower() != _WOODASH_HOST:
         raise LinkParseError(
-            f"Acción desconocida: «{parsed.netloc}». "
-            f"Se esperaba «{_WOODASH_HOST}»."
+            f"Acción desconocida: «{parsed.netloc}». Se esperaba «{_WOODASH_HOST}»."
         )
 
     # Extraer parámetros — parse_qs devuelve listas
@@ -131,20 +131,17 @@ def parse_connection_link(raw: str) -> ParsedLink:
     def _require(name: str) -> str:
         values = params.get(name)
         if not values or not values[0].strip():
-            raise LinkParseError(
-                f"Falta el parámetro obligatorio «{name}» en el link."
-            )
+            raise LinkParseError(f"Falta el parámetro obligatorio «{name}» en el link.")
         return values[0].strip()
 
-    url    = _require("url")
-    key    = _require("key")
+    url = _require("url")
+    key = _require("key")
     secret = _require("secret")
 
     # Validaciones básicas de formato
     if not url.startswith(("http://", "https://")):
         raise LinkParseError(
-            f"La URL de la tienda debe empezar por http:// o https://. "
-            f"Recibido: «{url[:40]}»"
+            f"La URL de la tienda debe empezar por http:// o https://. Recibido: «{url[:40]}»"
         )
     if not key.startswith("ck_"):
         raise LinkParseError(

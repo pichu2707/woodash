@@ -22,22 +22,32 @@ import asyncio
 import flet as ft
 
 from i18n.es import (
-    LOGIN_TITLE,
-    LOGIN_FIELD_URL, LOGIN_FIELD_KEY, LOGIN_FIELD_SECRET,
-    LOGIN_BUTTON, LOGIN_SUCCESS,
-    LOGIN_ERROR_EMPTY, LOGIN_ERROR_CONNECTION,
-    LOGIN_URL_INVALID, LOGIN_CONNECTING,
-    LOGIN_LINK_SECTION_TITLE, LOGIN_LINK_SECTION_SUBTITLE,
-    LOGIN_LINK_FIELD_HINT, LOGIN_LINK_BUTTON,
-    LOGIN_LINK_ERROR_EMPTY, LOGIN_LINK_ERROR_FORMAT,
+    LOGIN_BUTTON,
+    LOGIN_CONNECTING,
     LOGIN_DIVIDER_MANUAL,
-    LOGIN_SHARE_TITLE, LOGIN_SHARE_SUBTITLE,
-    LOGIN_SHARE_COPY_BUTTON, LOGIN_SHARE_COPIED,
+    LOGIN_ERROR_CONNECTION,
+    LOGIN_ERROR_EMPTY,
+    LOGIN_FIELD_KEY,
+    LOGIN_FIELD_SECRET,
+    LOGIN_FIELD_URL,
+    LOGIN_LINK_BUTTON,
+    LOGIN_LINK_ERROR_EMPTY,
+    LOGIN_LINK_ERROR_FORMAT,
+    LOGIN_LINK_FIELD_HINT,
+    LOGIN_LINK_SECTION_SUBTITLE,
+    LOGIN_LINK_SECTION_TITLE,
+    LOGIN_SHARE_COPIED,
+    LOGIN_SHARE_COPY_BUTTON,
+    LOGIN_SHARE_SUBTITLE,
+    LOGIN_SHARE_TITLE,
+    LOGIN_SUCCESS,
+    LOGIN_TITLE,
+    LOGIN_URL_INVALID,
 )
 from services.app_state import AppState
-from services.link_parser import parse_connection_link, build_connection_link, LinkParseError
-from services.woocommerce_service import WooCommerceService, WooCredentials, WooConnectionError
+from services.link_parser import LinkParseError, build_connection_link, parse_connection_link
 from services.ui_helpers import notify_error, notify_success
+from services.woocommerce_service import WooCommerceService, WooConnectionError, WooCredentials
 
 _PREFS_KEY_URL = "last_wc_url"
 
@@ -241,8 +251,8 @@ class LoginPage(ft.View):
         Args:
             e: Evento de click.
         """
-        url    = (self.url_field.value or "").strip()
-        key    = (self.key_field.value or "").strip()
+        url = (self.url_field.value or "").strip()
+        key = (self.key_field.value or "").strip()
         secret = (self.secret_field.value or "").strip()
 
         if not url or not key or not secret:
@@ -343,7 +353,7 @@ class LoginPage(ft.View):
             credentials: Credenciales listas para intentar la conexión.
         """
         self._set_loading(True)
-        asyncio.create_task(self._do_connect_async(credentials))
+        asyncio.create_task(self._do_connect_async(credentials))  # noqa: RUF006
 
     async def _do_connect_async(self, credentials: WooCredentials) -> None:
         """

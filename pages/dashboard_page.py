@@ -13,15 +13,22 @@ Los datos se obtienen del endpoint ``/orders`` de WooCommerce.
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, date
+from datetime import datetime, timedelta
 
 import flet as ft
 
 from i18n.es import (
-    DASHBOARD_TITLE, DASHBOARD_TOOLTIP_DATA, DASHBOARD_TOOLTIP_ANALYTICS,
-    DASHBOARD_KPI_TODAY, DASHBOARD_KPI_WEEK, DASHBOARD_KPI_MONTH,
-    DASHBOARD_KPI_TOP5, DASHBOARD_KPI_LAST_SALE,
-    DASHBOARD_NO_SALES, DASHBOARD_LOADING, DASHBOARD_CURRENCY,
+    DASHBOARD_CURRENCY,
+    DASHBOARD_KPI_LAST_SALE,
+    DASHBOARD_KPI_MONTH,
+    DASHBOARD_KPI_TODAY,
+    DASHBOARD_KPI_TOP5,
+    DASHBOARD_KPI_WEEK,
+    DASHBOARD_LOADING,
+    DASHBOARD_NO_SALES,
+    DASHBOARD_TITLE,
+    DASHBOARD_TOOLTIP_ANALYTICS,
+    DASHBOARD_TOOLTIP_DATA,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -57,12 +64,16 @@ class DashboardPage(ft.View):
                                 ft.IconButton(
                                     icon=ft.Icons.TABLE_CHART,
                                     tooltip=DASHBOARD_TOOLTIP_DATA,
-                                    on_click=lambda _: asyncio.create_task(page.push_route("/data")),
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/data")
+                                    ),
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.ANALYTICS,
                                     tooltip=DASHBOARD_TOOLTIP_ANALYTICS,
-                                    on_click=lambda _: asyncio.create_task(page.push_route("/analytics")),
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/analytics")
+                                    ),
                                 ),
                             ],
                             spacing=0,
@@ -81,7 +92,7 @@ class DashboardPage(ft.View):
             return
 
         self._service = AppState.from_page(page).service
-        asyncio.create_task(self._deferred_load())
+        asyncio.create_task(self._deferred_load())  # noqa: RUF006
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -107,7 +118,9 @@ class DashboardPage(ft.View):
         )
         return self._body
 
-    def _kpi_card(self, title: str, value: str, subtitle: str = "", color: str = ft.Colors.BLUE_600) -> ft.Container:
+    def _kpi_card(
+        self, title: str, value: str, subtitle: str = "", color: str = ft.Colors.BLUE_600
+    ) -> ft.Container:
         """
         Construye una tarjeta de KPI.
 
@@ -145,20 +158,13 @@ class DashboardPage(ft.View):
     # ------------------------------------------------------------------
 
     async def _deferred_load(self) -> None:
-        """Espera a que la vista esté montada y luego carga datos."""
+        """
+        Espera a que la vista esté montada y carga los datos sin bloquear la UI.
+
+        Las llamadas a la API se ejecutan en un thread separado con
+        ``asyncio.to_thread`` para no congelar el hilo principal de Flet.
+        """
         await asyncio.sleep(0)
-        self._load_data()
-
-    def _load_data(self) -> None:
-        """
-        Carga los pedidos necesarios para los KPIs y construye el dashboard.
-
-        Realiza tres consultas optimizadas:
-        - Pedidos del día actual.
-        - Pedidos de los últimos 7 días.
-        - Pedidos del mes actual.
-        - Pedidos de los últimos 30 días para el Top 5.
-        """
         if not self._service:
             return
 
@@ -166,9 +172,11 @@ class DashboardPage(ft.View):
             today = datetime.now().date()
             week_start = today - timedelta(days=6)
             month_start = today.replace(day=1)
+            start_30 = today - timedelta(days=29)
 
-            # Una sola llamada con rango mensual — filtramos en cliente
-            orders_month = self._service.get_orders(
+            # Una sola llamada mensual en thread separado — filtramos en cliente
+            orders_month = await asyncio.to_thread(
+                self._service.get_orders,
                 date_from=month_start,
                 date_to=today,
                 status="any",
@@ -176,22 +184,23 @@ class DashboardPage(ft.View):
             )
 
             orders_today = [
-                o for o in orders_month
-                if o.get("date_created", "").startswith(str(today))
+                o for o in orders_month if o.get("date_created", "").startswith(str(today))
             ]
             orders_week = [
-                o for o in orders_month
-                if o.get("date_created", "")[:10] >= str(week_start)
+                o for o in orders_month if o.get("date_created", "")[:10] >= str(week_start)
             ]
 
             # Pedidos de los últimos 30 días para top 5
-            start_30 = today - timedelta(days=29)
-            orders_30d = self._service.get_orders(
-                date_from=start_30,
-                date_to=today,
-                status="any",
-                per_page=100,
-            ) if month_start > start_30 else orders_month
+            if month_start > start_30:
+                orders_30d = await asyncio.to_thread(
+                    self._service.get_orders,
+                    date_from=start_30,
+                    date_to=today,
+                    status="any",
+                    per_page=100,
+                )
+            else:
+                orders_30d = orders_month
 
             self._render_dashboard(orders_today, orders_week, orders_month, orders_30d)
 
@@ -250,11 +259,9 @@ class DashboardPage(ft.View):
                 ],
                 spacing=8,
             ),
-
             # --- Última venta ---
             self._section_title(DASHBOARD_KPI_LAST_SALE),
             self._build_last_sale(month),
-
             # --- Top 5 productos ---
             self._section_title(DASHBOARD_KPI_TOP5),
             self._build_top5(last30),
@@ -284,7 +291,10 @@ class DashboardPage(ft.View):
         total_str = self._fmt_currency(float(last.get("total") or 0))
         status = last.get("status", "—")
         billing = last.get("billing", {})
-        customer = f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip() or "Cliente anónimo"
+        customer = (
+            f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip()
+            or "Cliente anónimo"
+        )
 
         return ft.Container(
             content=ft.Column(
@@ -292,7 +302,9 @@ class DashboardPage(ft.View):
                     ft.Row(
                         controls=[
                             ft.Text(f"Pedido #{last.get('id', '—')}", weight=ft.FontWeight.W_600),
-                            ft.Text(total_str, color=ft.Colors.GREEN_700, weight=ft.FontWeight.BOLD),
+                            ft.Text(
+                                total_str, color=ft.Colors.GREEN_700, weight=ft.FontWeight.BOLD
+                            ),
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
@@ -358,11 +370,21 @@ class DashboardPage(ft.View):
                         ft.Row(
                             controls=[
                                 ft.Text(f"{i}. {name}", size=13, expand=True),
-                                ft.Text(f"{qty} ud.", size=13, weight=ft.FontWeight.W_600, color=ft.Colors.BLUE_700),
+                                ft.Text(
+                                    f"{qty} ud.",
+                                    size=13,
+                                    weight=ft.FontWeight.W_600,
+                                    color=ft.Colors.BLUE_700,
+                                ),
                             ],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         ),
-                        ft.ProgressBar(value=bar_pct, height=6, color=ft.Colors.BLUE_400, bgcolor=ft.Colors.GREY_200),
+                        ft.ProgressBar(
+                            value=bar_pct,
+                            height=6,
+                            color=ft.Colors.BLUE_400,
+                            bgcolor=ft.Colors.GREY_200,
+                        ),
                     ],
                     spacing=4,
                 )

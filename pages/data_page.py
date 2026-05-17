@@ -19,16 +19,30 @@ from pathlib import Path
 import flet as ft
 
 from i18n.es import (
-    DATA_TITLE, DATA_FILTER_DATE_LABEL, DATA_FILTER_DATE_FROM, DATA_FILTER_DATE_TO,
-    DATA_FILTER_PRICE_FROM, DATA_FILTER_PRICE_TO, DATA_FILTER_PARENT_ALL,
-    DATA_FILTER_PARENT_PLACEHOLDER, DATA_FILTER_ID_PLACEHOLDER,
-    DATA_FILTER_VARIATION_ALL, DATA_FILTER_VARIATION_PLACEHOLDER,
-    DATA_TABLE_COL_ID, DATA_TABLE_COL_NAME,
-    DATA_TABLE_COL_TYPE, DATA_TABLE_COL_PRICE, DATA_TABLE_COL_DATE,
-    DATA_TOOLTIP_ANALYTICS, ERROR_NO_CONNECTION,
-    DATA_PAGINATION_PAGE, DATA_PAGINATION_PREV, DATA_PAGINATION_NEXT,
-    DATA_EXPORT_CSV_BUTTON, DATA_EXPORT_CSV_SUCCESS, DATA_EXPORT_CSV_ERROR,
     DATA_EMPTY,
+    DATA_EXPORT_CSV_BUTTON,
+    DATA_EXPORT_CSV_ERROR,
+    DATA_EXPORT_CSV_SUCCESS,
+    DATA_FILTER_DATE_FROM,
+    DATA_FILTER_DATE_LABEL,
+    DATA_FILTER_DATE_TO,
+    DATA_FILTER_ID_PLACEHOLDER,
+    DATA_FILTER_PARENT_ALL,
+    DATA_FILTER_PARENT_PLACEHOLDER,
+    DATA_FILTER_PRICE_FROM,
+    DATA_FILTER_PRICE_TO,
+    DATA_FILTER_VARIATION_ALL,
+    DATA_FILTER_VARIATION_PLACEHOLDER,
+    DATA_PAGINATION_NEXT,
+    DATA_PAGINATION_PAGE,
+    DATA_PAGINATION_PREV,
+    DATA_TABLE_COL_DATE,
+    DATA_TABLE_COL_ID,
+    DATA_TABLE_COL_NAME,
+    DATA_TABLE_COL_PRICE,
+    DATA_TABLE_COL_TYPE,
+    DATA_TITLE,
+    DATA_TOOLTIP_ANALYTICS,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, notify_success, require_auth
@@ -77,12 +91,16 @@ class DataPage(ft.View):
                                 ft.IconButton(
                                     icon=ft.Icons.ANALYTICS,
                                     tooltip=DATA_TOOLTIP_ANALYTICS,
-                                    on_click=lambda _: asyncio.create_task(page.push_route("/analytics")),
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/analytics")
+                                    ),
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.DASHBOARD,
                                     tooltip="Dashboard",
-                                    on_click=lambda _: asyncio.create_task(page.push_route("/dashboard")),
+                                    on_click=lambda _: asyncio.create_task(
+                                        page.push_route("/dashboard")
+                                    ),
                                 ),
                             ],
                             spacing=0,
@@ -105,7 +123,7 @@ class DataPage(ft.View):
 
         self._state = AppState.from_page(page)
         self._service = self._state.service
-        asyncio.create_task(self._deferred_load_parents())
+        asyncio.create_task(self._deferred_load_parents())  # noqa: RUF006
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -175,8 +193,14 @@ class DataPage(ft.View):
                     ft.Row(
                         controls=[
                             ft.Text(DATA_FILTER_DATE_LABEL),
-                            ft.TextButton(DATA_FILTER_DATE_FROM, on_click=lambda _: self._pg.show_dialog(self.date_from)),
-                            ft.TextButton(DATA_FILTER_DATE_TO, on_click=lambda _: self._pg.show_dialog(self.date_to)),
+                            ft.TextButton(
+                                DATA_FILTER_DATE_FROM,
+                                on_click=lambda _: self._pg.show_dialog(self.date_from),
+                            ),
+                            ft.TextButton(
+                                DATA_FILTER_DATE_TO,
+                                on_click=lambda _: self._pg.show_dialog(self.date_to),
+                            ),
                         ],
                     ),
                     # Precio
@@ -256,28 +280,23 @@ class DataPage(ft.View):
     # ------------------------------------------------------------------
 
     async def _deferred_load_parents(self) -> None:
-        """Espera a que la vista esté montada, carga todos los productos y puebla los filtros."""
+        """
+        Espera a que la vista esté montada y carga los productos sin bloquear la UI.
+
+        La llamada a la API se ejecuta en un thread separado con
+        ``asyncio.to_thread`` para no congelar el hilo principal de Flet.
+        """
         await asyncio.sleep(0)
-        self._load_all_products()
-
-    def _load_all_products(self) -> None:
-        """
-        Carga TODOS los productos (padres y variaciones) en una sola llamada
-        y puebla el dropdown de producto padre con los productos raíz.
-
-        Todo el filtrado posterior es client-side sobre ``_all_products``.
-        """
         if not self._service:
             return
         try:
-            self._all_products = self._service.get_products(per_page=100)
+            self._all_products = await asyncio.to_thread(
+                self._service.get_products, per_page=100
+            )
             parents = [p for p in self._all_products if p.get("parent") == 0]
             self.parent_filter.options = [
                 ft.dropdown.Option(key="todos", text=DATA_FILTER_PARENT_ALL),
-            ] + [
-                ft.dropdown.Option(key=str(p["id"]), text=p["name"])
-                for p in parents
-            ]
+            ] + [ft.dropdown.Option(key=str(p["id"]), text=p["name"]) for p in parents]
             self._apply_filters_and_render()
         except Exception as exc:
             notify_error(self._pg, str(exc))
@@ -301,17 +320,11 @@ class DataPage(ft.View):
             self.variation_filter.disabled = True
         else:
             parent_id = int(parent_val)
-            variations = [
-                p for p in self._all_products
-                if p.get("parent") == parent_id
-            ]
+            variations = [p for p in self._all_products if p.get("parent") == parent_id]
             if variations:
                 self.variation_filter.options = [
                     ft.dropdown.Option(key="todas", text=DATA_FILTER_VARIATION_ALL),
-                ] + [
-                    ft.dropdown.Option(key=str(v["id"]), text=v["name"])
-                    for v in variations
-                ]
+                ] + [ft.dropdown.Option(key=str(v["id"]), text=v["name"]) for v in variations]
                 self.variation_filter.value = None
                 self.variation_filter.disabled = False
             else:
@@ -358,7 +371,8 @@ class DataPage(ft.View):
                     parent_id = int(parent_val)
                     # Incluir el padre mismo + todas sus variaciones
                     products = [
-                        p for p in products
+                        p
+                        for p in products
                         if p.get("id") == parent_id or p.get("parent") == parent_id
                     ]
 
@@ -376,10 +390,19 @@ class DataPage(ft.View):
 
         # Filtro de fechas (client-side)
         if self.date_from.value and self.date_to.value:
-            d_from = self.date_from.value.date() if hasattr(self.date_from.value, "date") else self.date_from.value
-            d_to   = self.date_to.value.date()   if hasattr(self.date_to.value,   "date") else self.date_to.value
+            d_from = (
+                self.date_from.value.date()
+                if hasattr(self.date_from.value, "date")
+                else self.date_from.value
+            )
+            d_to = (
+                self.date_to.value.date()
+                if hasattr(self.date_to.value, "date")
+                else self.date_to.value
+            )
             products = [
-                p for p in products
+                p
+                for p in products
                 if d_from <= date.fromisoformat((p.get("date_created") or "")[:10]) <= d_to
             ]
 
@@ -420,18 +443,20 @@ class DataPage(ft.View):
         def _card(p: dict) -> ft.Container:
             product_type = p.get("type", "")
             type_color = (
-                ft.Colors.PURPLE_400 if product_type == "variable"
-                else ft.Colors.TEAL_400 if product_type == "variation"
+                ft.Colors.PURPLE_400
+                if product_type == "variable"
+                else ft.Colors.TEAL_400
+                if product_type == "variation"
                 else ft.Colors.BLUE_400
             )
             return ft.Container(
                 content=ft.Column(
                     controls=[
-                        _row(DATA_TABLE_COL_ID,    str(p.get("id", ""))),
-                        _row(DATA_TABLE_COL_NAME,  p.get("name", "")),
-                        _row(DATA_TABLE_COL_TYPE,  product_type, type_color),
+                        _row(DATA_TABLE_COL_ID, str(p.get("id", ""))),
+                        _row(DATA_TABLE_COL_NAME, p.get("name", "")),
+                        _row(DATA_TABLE_COL_TYPE, product_type, type_color),
                         _row(DATA_TABLE_COL_PRICE, str(p.get("price", ""))),
-                        _row(DATA_TABLE_COL_DATE,  (p.get("date_created") or "").split("T")[0]),
+                        _row(DATA_TABLE_COL_DATE, (p.get("date_created") or "").split("T")[0]),
                     ],
                     spacing=6,
                 ),
@@ -483,7 +508,7 @@ class DataPage(ft.View):
 
     def _export_csv(self, e: ft.ControlEvent) -> None:
         """Dispara la exportación CSV como tarea async."""
-        asyncio.create_task(self._export_csv_async())
+        asyncio.create_task(self._export_csv_async())  # noqa: RUF006
 
     async def _export_csv_async(self) -> None:
         """
@@ -504,18 +529,25 @@ class DataPage(ft.View):
         try:
             output = io.StringIO()
             writer = csv.writer(output)
-            writer.writerow([
-                DATA_TABLE_COL_ID, DATA_TABLE_COL_NAME,
-                DATA_TABLE_COL_TYPE, DATA_TABLE_COL_PRICE, DATA_TABLE_COL_DATE,
-            ])
+            writer.writerow(
+                [
+                    DATA_TABLE_COL_ID,
+                    DATA_TABLE_COL_NAME,
+                    DATA_TABLE_COL_TYPE,
+                    DATA_TABLE_COL_PRICE,
+                    DATA_TABLE_COL_DATE,
+                ]
+            )
             for p in products:
-                writer.writerow([
-                    p.get("id", ""),
-                    p.get("name", ""),
-                    p.get("type", ""),
-                    p.get("price", ""),
-                    (p.get("date_created") or "").split("T")[0],
-                ])
+                writer.writerow(
+                    [
+                        p.get("id", ""),
+                        p.get("name", ""),
+                        p.get("type", ""),
+                        p.get("price", ""),
+                        (p.get("date_created") or "").split("T")[0],
+                    ]
+                )
 
             csv_bytes = output.getvalue().encode("utf-8-sig")  # BOM para Excel
 
