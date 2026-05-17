@@ -90,8 +90,16 @@
   - `page.client_storage` es correcto para credenciales persistentes
   - Agregar un `AppState` simple (clase o dataclass) para estado en memoria durante la sesión
 
-- [ ] **2.2.1** Crear un sistema de conexión via QR con la cuenta de WooCommerceService sin tener la necesidad de copiar o escribir el código de cliente de manera tan manual.
-  - Creación de un sistema de conexión entre app y web de woocommerce a través de un QR para poder poder hacer la vinculación de manera más directa.
+- [x] **2.2.1** Conexión rápida por link (Opción B — link copiable)
+  - Flet 0.85.x no expone API para interceptar deep links del SO (no hay `on_app_link` ni custom URL scheme desde Python). El deep link nativo queda bloqueado hasta que Flet lo soporte.
+  - Implementado como **link copiable** con scheme `woodash://connect?url=...&key=...&secret=...`
+  - `services/link_parser.py` — parsea, valida y construye el link. Valida scheme, host, formato de `ck_`/`cs_` y que la URL sea http/https.
+  - `LoginPage` ampliada con tres secciones:
+    1. **Conexión rápida** — campo para pegar el link generado por WP o recibido por email
+    2. **Formulario manual** — los tres campos originales, ahora se rellenan automáticamente al pegar un link válido
+    3. **Compartir link** — visible solo con sesión activa; genera el link de la sesión actual para copiarlo a otro dispositivo
+  - Snippet PHP para generar el link desde `functions.php` de WordPress documentado en `services/link_parser.py`
+  - Pendiente: deep link nativo del SO cuando Flet lo soporte (registrar `woodash://` en `AndroidManifest.xml` / `Info.plist`)
 
 - [ ] **2.3** Gestión de errores centralizada
   - Crear un helper `show_error(page, message)` para evitar el patrón repetido de `ft.SnackBar` en cada página

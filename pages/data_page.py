@@ -1,19 +1,26 @@
 """
 Módulo de la página de datos de productos de WooDash.
 
-Contiene `DataPage`, la vista principal de consulta de productos.
+Contiene ``DataPage``, la vista principal de consulta de productos.
 Permite filtrar el catálogo de WooCommerce por rango de fechas,
-rango de precio y producto padre, mostrando los resultados en
-una tabla paginada (hasta 100 productos por petición).
+rango de precio y producto padre, mostrando los resultados en una tabla.
 
-Los filtros de fecha y producto padre se aplican en el lado del servidor
-(parámetros de la API). El filtro de precio se aplica en el cliente
-sobre la lista ya recibida.
+Toda la comunicación con la API se delega a ``WooCommerceService``
+a través de ``AppState``. Esta página solo gestiona la UI y los filtros.
 """
 
 import flet as ft
-from datetime import datetime
-from woocommerce import API
+from datetime import date
+
+from i18n.es import (
+    DATA_TITLE, DATA_FILTER_DATE_LABEL, DATA_FILTER_DATE_FROM, DATA_FILTER_DATE_TO,
+    DATA_FILTER_PRICE_FROM, DATA_FILTER_PRICE_TO, DATA_FILTER_PARENT_ALL,
+    DATA_FILTER_PARENT_PLACEHOLDER, DATA_TABLE_COL_ID, DATA_TABLE_COL_NAME,
+    DATA_TABLE_COL_TYPE, DATA_TABLE_COL_PRICE, DATA_TABLE_COL_DATE,
+    DATA_TOOLTIP_ANALYTICS, ERROR_NO_CONNECTION,
+)
+from services.app_state import AppState
+from services.ui_helpers import notify_error, require_auth
 
 
 class DataPage(ft.View):
@@ -21,27 +28,21 @@ class DataPage(ft.View):
     Vista de datos de productos (ruta ``/data``).
 
     Muestra una tabla con los productos de la tienda WooCommerce conectada,
-    con controles para filtrar por:
-    - Rango de fechas de creación del producto.
-    - Rango de precio (filtrado en cliente).
-    - Producto padre (útil para variaciones de producto).
+    con filtros por rango de fechas, precio y producto padre.
 
-    Requiere que `page.client_storage` contenga la clave ``"wc_credentials"``
-    con las credenciales guardadas por `LoginPage`. Si no existen, redirige
-    automáticamente a ``/``.
+    Requiere sesión autenticada en ``AppState``. Si no existe, redirige a ``/``.
     """
 
     def __init__(self, page: ft.Page) -> None:
         """
         Construye la vista de datos.
 
-        Inicializa el layout con un encabezado, el panel de filtros y la
-        tabla de datos. Después del `super().__init__`, reconstruye la
-        conexión a la API y carga los productos padre para el dropdown.
+        Inicializa el layout con encabezado, filtros y tabla vacía.
+        Después de montar la vista, verifica la sesión y carga los
+        productos padre para el dropdown de filtro.
 
         Args:
-            page: Instancia global de `ft.Page`. Se guarda en `self.page`
-                  para navegación, notificaciones y acceso al overlay.
+            page: Instancia global de ``ft.Page``.
         """
         super().__init__(
             route="/data",
@@ -49,98 +50,74 @@ class DataPage(ft.View):
             controls=[
                 ft.Row(
                     controls=[
-                        ft.Text("Datos de Productos", size=30, weight=ft.FontWeight.BOLD),
+                        ft.Text(DATA_TITLE, size=30, weight=ft.FontWeight.BOLD),
                         ft.IconButton(
                             icon=ft.Icons.ANALYTICS,
-                            tooltip="Ver Análisis",
-                            on_click=lambda _: page.go("/analytics")
-                        )
+                            tooltip=DATA_TOOLTIP_ANALYTICS,
+                            on_click=lambda _: page.go("/analytics"),
+                        ),
                     ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 ),
                 self._build_filters(page),
-                self._build_table()
-            ]
+                self._build_table(),
+            ],
         )
         self.page = page
-        self._init_wcapi()
-        self.load_parent_products()
 
-    def _init_wcapi(self) -> None:
-        """
-        Reconstruye la instancia de la API de WooCommerce.
+        if not require_auth(page):
+            return
 
-        Lee las credenciales desde `page.client_storage` (clave ``"wc_credentials"``)
-        y crea una instancia de `woocommerce.API`. Si no existen credenciales,
-        asigna `None` a `self.wcapi` y redirige al usuario a ``/`` para
-        que se autentique de nuevo.
+        self._state = AppState.from_page(page)
+        self._service = self._state.service
+        self._load_parent_products()
 
-        Esta reconstrucción es necesaria porque `client_storage` solo puede
-        serializar tipos básicos (dict, str, int), no objetos de Python.
-        """
-        credentials = self.page.shared_preferences.get("wc_credentials")
-        if credentials:
-            self.wcapi = API(
-                url=credentials["url"],
-                consumer_key=credentials["consumer_key"],
-                consumer_secret=credentials["consumer_secret"],
-                version="wc/v3"
-            )
-        else:
-            self.wcapi = None
-            self.page.go("/")
+    # ------------------------------------------------------------------
+    # Construcción de UI
+    # ------------------------------------------------------------------
 
     def _build_filters(self, page: ft.Page) -> ft.Container:
         """
-        Construye y devuelve el panel de filtros de la vista.
+        Construye el panel de filtros.
 
-        Crea los siguientes controles como atributos de instancia para que
-        `update_data` pueda leer sus valores:
-        - `self.date_from` / `self.date_to`: `ft.DatePicker` para el rango de fechas.
-        - `self.price_from` / `self.price_to`: `ft.TextField` para el rango de precio.
-        - `self.parent_filter`: `ft.Dropdown` para filtrar por producto padre.
-
-        Los `DatePicker` se añaden al `page.overlay` porque Flet requiere que
-        los diálogos nativos (calendarios) estén en el overlay de la página
-        para poder mostrarse sobre el resto del contenido.
-
-        Todos los controles tienen `on_change=self.update_data` para que
-        cualquier cambio en los filtros recargue la tabla automáticamente.
+        Crea los ``DatePicker``, ``TextField`` de precio y el ``Dropdown``
+        de producto padre como atributos de instancia. Los ``DatePicker``
+        se añaden al ``page.overlay`` para que puedan mostrarse sobre el
+        contenido de la página.
 
         Args:
-            page: Instancia de `ft.Page`. Necesaria para acceder a `page.overlay`.
+            page: Necesaria para acceder a ``page.overlay``.
 
         Returns:
-            `ft.Container` con el layout de filtros organizado en filas.
+            ``ft.Container`` con el layout de filtros en filas.
         """
         self.date_from = ft.DatePicker(
-            on_change=lambda e: self.update_data(e),
-            first_date=datetime(2000, 1, 1),
-            last_date=datetime(2100, 12, 31)
+            on_change=lambda _: self._update_data(),
+            first_date=date(2000, 1, 1),
+            last_date=date(2100, 12, 31),
         )
         self.date_to = ft.DatePicker(
-            on_change=lambda e: self.update_data(e),
-            first_date=datetime(2000, 1, 1),
-            last_date=datetime(2100, 12, 31)
+            on_change=lambda _: self._update_data(),
+            first_date=date(2000, 1, 1),
+            last_date=date(2100, 12, 31),
         )
         page.overlay.extend([self.date_from, self.date_to])
 
         self.price_from = ft.TextField(
-            label="Precio desde",
+            label=DATA_FILTER_PRICE_FROM,
             width=150,
-            on_change=self.update_data
+            on_change=lambda _: self._update_data(),
         )
         self.price_to = ft.TextField(
-            label="Precio hasta",
+            label=DATA_FILTER_PRICE_TO,
             width=150,
-            on_change=self.update_data
+            on_change=lambda _: self._update_data(),
         )
-
         self.parent_filter = ft.Dropdown(
-            label="Producto padre",
+            label=DATA_FILTER_PARENT_PLACEHOLDER,
             width=300,
-            options=[ft.dropdown.Option("todos", "Todos los productos")],
-            on_change=self.update_data
+            options=[ft.dropdown.Option("todos", DATA_FILTER_PARENT_ALL)],
+            on_change=lambda _: self._update_data(),
         )
 
         return ft.Container(
@@ -148,164 +125,129 @@ class DataPage(ft.View):
                 controls=[
                     ft.Row(
                         controls=[
-                            ft.Text("Fechas:"),
+                            ft.Text(DATA_FILTER_DATE_LABEL),
                             ft.TextButton(
-                                "Desde",
-                                on_click=lambda _: self.page.overlay.append(self.date_from)
-                                if self.date_from not in self.page.overlay else
-                                self.date_from.pick_date()
+                                DATA_FILTER_DATE_FROM,
+                                on_click=lambda _: self.date_from.pick_date(),
                             ),
                             ft.TextButton(
-                                "Hasta",
-                                on_click=lambda _: self.page.overlay.append(self.date_to)
-                                if self.date_to not in self.page.overlay else
-                                self.date_to.pick_date()
-                            )
+                                DATA_FILTER_DATE_TO,
+                                on_click=lambda _: self.date_to.pick_date(),
+                            ),
                         ]
                     ),
                     ft.Row(
                         controls=[
-                            ft.Text("Precio:"),
                             self.price_from,
-                            self.price_to
+                            self.price_to,
                         ]
                     ),
-                    ft.Row(
-                        controls=[
-                            ft.Text("Filtrar por:"),
-                            self.parent_filter
-                        ]
-                    )
+                    self.parent_filter,
                 ],
-                spacing=20
+                spacing=20,
             ),
-            padding=ft.Padding(all=20)
+            padding=ft.Padding(all=20),
         )
 
     def _build_table(self) -> ft.DataTable:
         """
-        Construye y devuelve la tabla de datos vacía.
-
-        Define las cinco columnas fijas (ID, Producto, Tipo, Precio, Fecha)
-        y la almacena en `self.data_table` para que `update_data` pueda
-        reemplazar sus filas sin reconstruir el widget.
+        Construye la tabla de datos vacía con las columnas fijas.
 
         Returns:
-            `ft.DataTable` con columnas definidas y sin filas (se pobla
-            al llamar a `update_data` o `load_parent_products`).
+            ``ft.DataTable`` con columnas definidas y sin filas.
         """
         self.data_table = ft.DataTable(
             columns=[
-                ft.DataColumn(ft.Text("ID")),
-                ft.DataColumn(ft.Text("Producto")),
-                ft.DataColumn(ft.Text("Tipo")),
-                ft.DataColumn(ft.Text("Precio")),
-                ft.DataColumn(ft.Text("Fecha"))
+                ft.DataColumn(ft.Text(DATA_TABLE_COL_ID)),
+                ft.DataColumn(ft.Text(DATA_TABLE_COL_NAME)),
+                ft.DataColumn(ft.Text(DATA_TABLE_COL_TYPE)),
+                ft.DataColumn(ft.Text(DATA_TABLE_COL_PRICE)),
+                ft.DataColumn(ft.Text(DATA_TABLE_COL_DATE)),
             ],
-            rows=[]
+            rows=[],
         )
         return self.data_table
 
-    def load_parent_products(self) -> None:
+    # ------------------------------------------------------------------
+    # Carga de datos
+    # ------------------------------------------------------------------
+
+    def _load_parent_products(self) -> None:
         """
         Carga los productos padre en el dropdown de filtro.
 
-        Consulta el endpoint ``GET /products?parent=0`` para obtener solo
-        los productos raíz (sin variaciones). Construye las opciones del
-        `self.parent_filter` con el ID y nombre de cada producto.
-
-        La opción "Todos los productos" siempre se incluye como primera
-        opción con el valor ``"todos"``.
-
-        Solo ejecuta la petición si `self.wcapi` está inicializado.
-        Los errores de red se muestran en un `SnackBar`.
+        Llama a ``WooCommerceService.get_parent_products`` y construye
+        las opciones del dropdown. La opción "Todos" siempre es la primera.
+        Los errores de red se muestran con ``notify_error``.
         """
-        if self.wcapi:
-            try:
-                response = self.wcapi.get("products", params={"parent": 0})
-                if response.status_code == 200:
-                    products = response.json()
-                    self.parent_filter.options = [
-                        ft.dropdown.Option("todos", "Todos los productos")
-                    ] + [
-                        ft.dropdown.Option(str(product["id"]), product["name"])
-                        for product in products
-                    ]
-                    self.update()
-            except Exception as e:
-                snack = ft.SnackBar(content=ft.Text(f"Error: {str(e)}"))
-                self.page.show_snack_bar = snack
-                snack.open = True
+        if not self._service:
+            return
+        try:
+            products = self._service.get_parent_products()
+            self.parent_filter.options = [
+                ft.dropdown.Option("todos", DATA_FILTER_PARENT_ALL)
+            ] + [
+                ft.dropdown.Option(str(p["id"]), p["name"])
+                for p in products
+            ]
+            self.update()
+        except Exception as exc:
+            notify_error(self.page, str(exc))
 
-    def update_data(self, e: ft.ControlEvent) -> None:
+    def _update_data(self) -> None:
         """
-        Consulta la API y actualiza la tabla con los filtros activos.
+        Consulta la API con los filtros activos y actualiza la tabla.
 
-        Se invoca automáticamente cada vez que cambia cualquier control
-        de filtro (fechas, precio, producto padre). Construye los parámetros
-        de la petición combinando los filtros server-side (fecha, padre)
-        con el filtro client-side (precio).
+        Lee los valores actuales de todos los controles de filtro,
+        construye los argumentos para ``WooCommerceService.get_products``
+        y reemplaza las filas de la tabla con los resultados.
 
-        Flujo:
-        1. Construye `params` con ``per_page=100``.
-        2. Si hay fechas seleccionadas, añade ``after`` y ``before``.
-        3. Si hay un producto padre seleccionado (distinto de ``"todos"``),
-           añade ``parent``.
-        4. Llama a ``GET /products`` con esos parámetros.
-        5. Aplica el filtro de precio sobre la lista recibida.
-        6. Reconstruye las filas de `self.data_table` y llama a `self.update()`.
-
-        Args:
-            e: Evento del control que disparó el cambio. No se usa
-               directamente, pero Flet lo requiere en la firma.
-
-        Note:
-            El filtro de precio se aplica en cliente porque la API de
-            WooCommerce v3 no soporta filtrado por precio en el endpoint
-            de productos.
+        El filtro de precio se aplica en el servicio (client-side) porque
+        la API de WooCommerce v3 no lo soporta en el servidor.
+        Los errores de red se muestran con ``notify_error``.
         """
-        if not self.wcapi:
+        if not self._service:
+            notify_error(self.page, ERROR_NO_CONNECTION)
             return
 
-        params = {"per_page": 100}
+        date_from = self.date_from.value.date() if self.date_from.value else None
+        date_to = self.date_to.value.date() if self.date_to.value else None
 
-        if self.date_from.value and self.date_to.value:
-            params["after"] = self.date_from.value.strftime("%Y-%m-%d")
-            params["before"] = self.date_to.value.strftime("%Y-%m-%d")
-
+        parent_id: int | None = None
         if self.parent_filter.value and self.parent_filter.value != "todos":
-            params["parent"] = self.parent_filter.value
+            parent_id = int(self.parent_filter.value)
+
+        price_min: float | None = None
+        price_max: float | None = None
+        try:
+            if self.price_from.value:
+                price_min = float(self.price_from.value)
+            if self.price_to.value:
+                price_max = float(self.price_to.value)
+        except ValueError:
+            notify_error(self.page, "Los valores de precio deben ser números.")
+            return
 
         try:
-            response = self.wcapi.get("products", params=params)
-            if response.status_code == 200:
-                products = response.json()
-
-                if self.price_from.value:
-                    products = [
-                        p for p in products
-                        if float(p.get("price", 0)) >= float(self.price_from.value)
+            products = self._service.get_products(
+                date_from=date_from,
+                date_to=date_to,
+                parent_id=parent_id,
+                price_min=price_min,
+                price_max=price_max,
+            )
+            self.data_table.rows = [
+                ft.DataRow(
+                    cells=[
+                        ft.DataCell(ft.Text(str(p["id"]))),
+                        ft.DataCell(ft.Text(p.get("name", ""))),
+                        ft.DataCell(ft.Text(p.get("type", ""))),
+                        ft.DataCell(ft.Text(str(p.get("price", "")))),
+                        ft.DataCell(ft.Text((p.get("date_created") or "").split("T")[0])),
                     ]
-                if self.price_to.value:
-                    products = [
-                        p for p in products
-                        if float(p.get("price", 0)) <= float(self.price_to.value)
-                    ]
-
-                self.data_table.rows = [
-                    ft.DataRow(
-                        cells=[
-                            ft.DataCell(ft.Text(str(product["id"]))),
-                            ft.DataCell(ft.Text(product["name"])),
-                            ft.DataCell(ft.Text(product["type"])),
-                            ft.DataCell(ft.Text(product["price"])),
-                            ft.DataCell(ft.Text(product["date_created"].split("T")[0]))
-                        ]
-                    )
-                    for product in products
-                ]
-                self.update()
-        except Exception as e:
-            snack = ft.SnackBar(content=ft.Text(f"Error: {str(e)}"))
-            self.page.show_snack_bar = snack
-            snack.open = True
+                )
+                for p in products
+            ]
+            self.update()
+        except Exception as exc:
+            notify_error(self.page, str(exc))
