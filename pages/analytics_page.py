@@ -30,6 +30,7 @@ import pandas as pd
 from i18n.es import (
     ANALYTICS_TITLE, ANALYTICS_TOOLTIP_DATA,
     ANALYTICS_CHART_PRICES, ANALYTICS_CHART_TYPES, ANALYTICS_CHART_DAILY,
+    ANALYTICS_CHART_CATEGORIES,
     ANALYTICS_CHART_DAILY_X, ANALYTICS_CHART_DAILY_Y,
     ERROR_NO_CONNECTION,
 )
@@ -67,24 +68,26 @@ class AnalyticsPage(ft.View):
             controls=[
                 ft.Row(
                     controls=[
-                        ft.Text(ANALYTICS_TITLE, size=30, weight=ft.FontWeight.BOLD),
+                        ft.Text(ANALYTICS_TITLE, size=20, weight=ft.FontWeight.BOLD),
                         ft.Row(
                             controls=[
-                        ft.IconButton(
-                            icon=ft.Icons.TABLE_CHART,
-                            tooltip=ANALYTICS_TOOLTIP_DATA,
-                            on_click=lambda _: asyncio.create_task(page.push_route("/data")),
-                        ),
-                        ft.IconButton(
-                            icon=ft.Icons.DASHBOARD,
-                            tooltip="Dashboard",
-                            on_click=lambda _: asyncio.create_task(page.push_route("/dashboard")),
-                        ),
+                                ft.IconButton(
+                                    icon=ft.Icons.TABLE_CHART,
+                                    tooltip=ANALYTICS_TOOLTIP_DATA,
+                                    on_click=lambda _: asyncio.create_task(page.push_route("/data")),
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.DASHBOARD,
+                                    tooltip="Dashboard",
+                                    on_click=lambda _: asyncio.create_task(page.push_route("/dashboard")),
+                                ),
                             ],
                             spacing=0,
+                            tight=True,
                         ),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 self._build_charts_container(),
             ],
@@ -179,9 +182,17 @@ class AnalyticsPage(ft.View):
             df["date_created"] = pd.to_datetime(df["date_created"])
             df["total"] = pd.to_numeric(df["total"], errors="coerce").fillna(0)
 
+            # Mapa product_id → lista de categorías para el gráfico de categorías
+            products = self._service.get_products(per_page=100)
+            category_map: dict[int, list[str]] = {
+                p["id"]: [c["name"] for c in p.get("categories", [])]
+                for p in products
+            }
+
             self._build_revenue_chart(df)
             self._build_orders_line_chart(df)
             self._build_status_pie_chart(df)
+            self._build_category_chart(orders, category_map)
 
             self.update()
 
@@ -234,6 +245,21 @@ class AnalyticsPage(ft.View):
             for i in range(0, len(dates), max(1, len(dates) // 6))
         ]
 
+        # Etiquetas Y: valores abreviados (ej: 1.2k) para que no se pisen
+        y_interval = max_val / 4
+        y_labels = [
+            ftc.ChartAxisLabel(
+                value=y_interval * i,
+                label=ft.Text(
+                    f"{y_interval * i / 1000:.1f}k" if y_interval * i >= 1000
+                    else f"{int(y_interval * i)}",
+                    size=9,
+                    color=ft.Colors.GREY_600,
+                ),
+            )
+            for i in range(5)
+        ]
+
         chart = ftc.BarChart(
             groups=groups,
             max_y=max_val * 1.15,
@@ -241,8 +267,15 @@ class AnalyticsPage(ft.View):
             expand=True,
             height=220,
             bottom_axis=ftc.ChartAxis(labels=x_labels, show_labels=True),
-            left_axis=ftc.ChartAxis(show_labels=True),
-            horizontal_grid_lines=ftc.ChartGridLines(interval=max_val / 4, color=ft.Colors.GREY_200),
+            left_axis=ftc.ChartAxis(
+                labels=y_labels,
+                show_labels=True,
+                label_size=46,
+            ),
+            horizontal_grid_lines=ftc.ChartGridLines(
+                interval=max_val / 4,
+                color=ft.Colors.GREY_200,
+            ),
         )
 
         self.charts_column.controls.append(
@@ -339,4 +372,82 @@ class AnalyticsPage(ft.View):
 
         self.charts_column.controls.append(
             self._card(ANALYTICS_CHART_TYPES, chart)
+        )
+
+    def _build_category_chart(
+        self,
+        orders: list[dict],
+        category_map: dict[int, list[str]],
+    ) -> None:
+        """
+        Construye un gráfico de barras horizontales con las unidades vendidas
+        por categoría de producto en los últimos 30 días.
+
+        Recorre los ``line_items`` de cada pedido, busca la categoría del
+        producto en ``category_map`` y suma las cantidades.
+
+        Args:
+            orders: Lista de pedidos de los últimos 30 días.
+            category_map: Diccionario ``{product_id: [categoria, ...]}``.
+        """
+        # Sumar unidades por categoría
+        sales: dict[str, int] = {}
+        for order in orders:
+            for item in order.get("line_items", []):
+                pid = item.get("product_id")
+                qty = int(item.get("quantity") or 1)
+                cats = category_map.get(pid, ["Sin categoría"])
+                for cat in cats:
+                    sales[cat] = sales.get(cat, 0) + qty
+
+        if not sales:
+            return
+
+        # Ordenar de mayor a menor
+        sorted_sales = sorted(sales.items(), key=lambda x: x[1], reverse=True)
+        categories = [s[0] for s in sorted_sales]
+        quantities = [s[1] for s in sorted_sales]
+        max_qty = quantities[0] or 1
+
+        # Barras horizontales como filas de progreso — funciona en cualquier
+        # ancho de pantalla sin que los nombres de categoría se pisen.
+        rows = []
+        for i, (cat, qty) in enumerate(sorted_sales):
+            bar_pct = qty / max_qty
+            rows.append(
+                ft.Column(
+                    controls=[
+                        ft.Row(
+                            controls=[
+                                ft.Text(
+                                    cat,
+                                    size=12,
+                                    expand=True,
+                                    no_wrap=False,
+                                ),
+                                ft.Text(
+                                    f"{qty} ud.",
+                                    size=12,
+                                    weight=ft.FontWeight.W_600,
+                                    color=_COLORS[i % len(_COLORS)],
+                                ),
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
+                        ft.ProgressBar(
+                            value=bar_pct,
+                            height=8,
+                            color=_COLORS[i % len(_COLORS)],
+                            bgcolor=ft.Colors.GREY_100,
+                            border_radius=4,
+                        ),
+                    ],
+                    spacing=4,
+                )
+            )
+
+        chart = ft.Column(controls=rows, spacing=14, expand=True)
+
+        self.charts_column.controls.append(
+            self._card(ANALYTICS_CHART_CATEGORIES, chart)
         )

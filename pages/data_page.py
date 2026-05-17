@@ -71,24 +71,26 @@ class DataPage(ft.View):
             controls=[
                 ft.Row(
                     controls=[
-                        ft.Text(DATA_TITLE, size=30, weight=ft.FontWeight.BOLD),
+                        ft.Text(DATA_TITLE, size=20, weight=ft.FontWeight.BOLD),
                         ft.Row(
                             controls=[
-                        ft.IconButton(
-                            icon=ft.Icons.ANALYTICS,
-                            tooltip=DATA_TOOLTIP_ANALYTICS,
-                            on_click=lambda _: asyncio.create_task(page.push_route("/analytics")),
-                        ),
-                        ft.IconButton(
-                            icon=ft.Icons.DASHBOARD,
-                            tooltip="Dashboard",
-                            on_click=lambda _: asyncio.create_task(page.push_route("/dashboard")),
-                        ),
+                                ft.IconButton(
+                                    icon=ft.Icons.ANALYTICS,
+                                    tooltip=DATA_TOOLTIP_ANALYTICS,
+                                    on_click=lambda _: asyncio.create_task(page.push_route("/analytics")),
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.DASHBOARD,
+                                    tooltip="Dashboard",
+                                    on_click=lambda _: asyncio.create_task(page.push_route("/dashboard")),
+                                ),
                             ],
                             spacing=0,
+                            tight=True,
                         ),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 self._build_filters(page),
                 self._build_pagination(),
@@ -132,27 +134,27 @@ class DataPage(ft.View):
 
         self.price_from = ft.TextField(
             label=DATA_FILTER_PRICE_FROM,
-            width=150,
+            expand=True,
             on_change=lambda _: self._apply_filters_and_render(),
         )
         self.price_to = ft.TextField(
             label=DATA_FILTER_PRICE_TO,
-            width=150,
+            expand=True,
             on_change=lambda _: self._apply_filters_and_render(),
         )
 
         # Filtro por ID exacto — prioridad sobre los dropdowns
         self.id_filter = ft.TextField(
             label=DATA_FILTER_ID_PLACEHOLDER,
-            width=200,
+            expand=True,
             keyboard_type=ft.KeyboardType.NUMBER,
             on_change=lambda _: self._apply_filters_and_render(),
         )
 
-        # Dropdown de producto padre
+        # Dropdown de producto padre — expand para ocupar ancho disponible
         self.parent_filter = ft.Dropdown(
             label=DATA_FILTER_PARENT_PLACEHOLDER,
-            width=260,
+            expand=True,
             options=[ft.dropdown.Option(key="todos", text=DATA_FILTER_PARENT_ALL)],
             on_select=self._on_parent_change,
         )
@@ -160,7 +162,7 @@ class DataPage(ft.View):
         # Dropdown de variación — dependiente del padre
         self.variation_filter = ft.Dropdown(
             label=DATA_FILTER_VARIATION_PLACEHOLDER,
-            width=260,
+            expand=True,
             disabled=True,
             options=[ft.dropdown.Option(key="todas", text=DATA_FILTER_VARIATION_ALL)],
             on_select=lambda _: self._apply_filters_and_render(),
@@ -169,6 +171,7 @@ class DataPage(ft.View):
         return ft.Container(
             content=ft.Column(
                 controls=[
+                    # Fechas
                     ft.Row(
                         controls=[
                             ft.Text(DATA_FILTER_DATE_LABEL),
@@ -176,18 +179,18 @@ class DataPage(ft.View):
                             ft.TextButton(DATA_FILTER_DATE_TO, on_click=lambda _: self._pg.show_dialog(self.date_to)),
                         ],
                     ),
-                    ft.Row(controls=[self.price_from, self.price_to]),
-                    ft.Row(
-                        controls=[self.id_filter],
-                    ),
-                    ft.Row(
-                        controls=[self.parent_filter, self.variation_filter],
-                        spacing=12,
-                    ),
+                    # Precio
+                    ft.Row(controls=[self.price_from, self.price_to], spacing=8),
+                    # ID
+                    self.id_filter,
+                    # Producto padre — ocupa todo el ancho
+                    self.parent_filter,
+                    # Variación — ocupa todo el ancho, debajo del padre
+                    self.variation_filter,
                 ],
-                spacing=16,
+                spacing=12,
             ),
-            padding=ft.Padding(left=20, top=20, right=20, bottom=20),
+            padding=ft.Padding(left=12, top=12, right=12, bottom=12),
         )
 
     def _build_pagination(self) -> ft.Row:
@@ -217,25 +220,16 @@ class DataPage(ft.View):
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
-    def _build_table(self) -> ft.DataTable:
+    def _build_table(self) -> ft.Column:
         """
-        Construye la tabla de datos vacía.
+        Construye el contenedor de productos como lista de tarjetas.
 
-        Returns:
-            ``ft.DataTable`` con columnas fijas y sin filas.
+        Se usa una ``Column`` de tarjetas en lugar de ``DataTable`` para
+        que sea completamente responsive en mobile: cada producto ocupa
+        el ancho completo de la pantalla con sus campos apilados.
         """
-        self.data_table = ft.DataTable(
-            columns=[
-                ft.DataColumn(ft.Text(DATA_TABLE_COL_ID)),
-                ft.DataColumn(ft.Text(DATA_TABLE_COL_NAME)),
-                ft.DataColumn(ft.Text(DATA_TABLE_COL_TYPE)),
-                ft.DataColumn(ft.Text(DATA_TABLE_COL_PRICE)),
-                ft.DataColumn(ft.Text(DATA_TABLE_COL_DATE)),
-            ],
-            rows=[],
-            expand=True,
-        )
-        return self.data_table
+        self._cards_column = ft.Column(spacing=8, expand=True)
+        return self._cards_column
 
     def _build_csv_button(self) -> ft.Row:
         """
@@ -407,27 +401,58 @@ class DataPage(ft.View):
         end = start + _PAGE_SIZE
         page_products = products[start:end]
 
+        def _row(label: str, value: str, value_color: str | None = None) -> ft.Row:
+            return ft.Row(
+                controls=[
+                    ft.Text(label, size=12, color=ft.Colors.GREY_600, width=80),
+                    ft.Text(
+                        value,
+                        size=13,
+                        weight=ft.FontWeight.W_500,
+                        color=value_color,
+                        expand=True,
+                        no_wrap=False,
+                    ),
+                ],
+                vertical_alignment=ft.CrossAxisAlignment.START,
+            )
+
+        def _card(p: dict) -> ft.Container:
+            product_type = p.get("type", "")
+            type_color = (
+                ft.Colors.PURPLE_400 if product_type == "variable"
+                else ft.Colors.TEAL_400 if product_type == "variation"
+                else ft.Colors.BLUE_400
+            )
+            return ft.Container(
+                content=ft.Column(
+                    controls=[
+                        _row(DATA_TABLE_COL_ID,    str(p.get("id", ""))),
+                        _row(DATA_TABLE_COL_NAME,  p.get("name", "")),
+                        _row(DATA_TABLE_COL_TYPE,  product_type, type_color),
+                        _row(DATA_TABLE_COL_PRICE, str(p.get("price", ""))),
+                        _row(DATA_TABLE_COL_DATE,  (p.get("date_created") or "").split("T")[0]),
+                    ],
+                    spacing=6,
+                ),
+                padding=12,
+                bgcolor=ft.Colors.WHITE,
+                border_radius=10,
+                shadow=ft.BoxShadow(
+                    blur_radius=4,
+                    color=ft.Colors.with_opacity(0.08, ft.Colors.BLACK),
+                ),
+            )
+
         if not page_products and total == 0:
-            self.data_table.rows = [
-                ft.DataRow(cells=[
-                    ft.DataCell(ft.Text(DATA_EMPTY, color=ft.Colors.GREY_500)),
-                    ft.DataCell(ft.Text("")),
-                    ft.DataCell(ft.Text("")),
-                    ft.DataCell(ft.Text("")),
-                    ft.DataCell(ft.Text("")),
-                ])
+            self._cards_column.controls = [
+                ft.Container(
+                    content=ft.Text(DATA_EMPTY, color=ft.Colors.GREY_500),
+                    padding=16,
+                )
             ]
         else:
-            self.data_table.rows = [
-                ft.DataRow(cells=[
-                    ft.DataCell(ft.Text(str(p["id"]))),
-                    ft.DataCell(ft.Text(p.get("name", ""))),
-                    ft.DataCell(ft.Text(p.get("type", ""))),
-                    ft.DataCell(ft.Text(str(p.get("price", "")))),
-                    ft.DataCell(ft.Text((p.get("date_created") or "").split("T")[0])),
-                ])
-                for p in page_products
-            ]
+            self._cards_column.controls = [_card(p) for p in page_products]
 
         total_pages = max(1, (total + _PAGE_SIZE - 1) // _PAGE_SIZE)
         self._page_label.value = f"{DATA_PAGINATION_PAGE} {self._current_page + 1} / {total_pages}"

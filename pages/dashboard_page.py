@@ -51,24 +51,26 @@ class DashboardPage(ft.View):
             controls=[
                 ft.Row(
                     controls=[
-                        ft.Text(DASHBOARD_TITLE, size=30, weight=ft.FontWeight.BOLD),
+                        ft.Text(DASHBOARD_TITLE, size=20, weight=ft.FontWeight.BOLD),
                         ft.Row(
                             controls=[
-                        ft.IconButton(
-                            icon=ft.Icons.TABLE_CHART,
-                            tooltip=DASHBOARD_TOOLTIP_DATA,
-                            on_click=lambda _: asyncio.create_task(page.push_route("/data")),
-                        ),
-                        ft.IconButton(
-                            icon=ft.Icons.ANALYTICS,
-                            tooltip=DASHBOARD_TOOLTIP_ANALYTICS,
-                            on_click=lambda _: asyncio.create_task(page.push_route("/analytics")),
-                        ),
+                                ft.IconButton(
+                                    icon=ft.Icons.TABLE_CHART,
+                                    tooltip=DASHBOARD_TOOLTIP_DATA,
+                                    on_click=lambda _: asyncio.create_task(page.push_route("/data")),
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.ANALYTICS,
+                                    tooltip=DASHBOARD_TOOLTIP_ANALYTICS,
+                                    on_click=lambda _: asyncio.create_task(page.push_route("/analytics")),
+                                ),
                             ],
                             spacing=0,
+                            tight=True,
                         ),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 self._build_body(),
             ],
@@ -119,15 +121,15 @@ class DashboardPage(ft.View):
             ``ft.Container`` con estilo de tarjeta de KPI.
         """
         controls = [
-            ft.Text(title, size=13, color=ft.Colors.GREY_600),
-            ft.Text(value, size=26, weight=ft.FontWeight.BOLD, color=color),
+            ft.Text(title, size=12, color=ft.Colors.GREY_600),
+            ft.Text(value, size=20, weight=ft.FontWeight.BOLD, color=color, no_wrap=False),
         ]
         if subtitle:
-            controls.append(ft.Text(subtitle, size=12, color=ft.Colors.GREY_500))
+            controls.append(ft.Text(subtitle, size=11, color=ft.Colors.GREY_500))
 
         return ft.Container(
             content=ft.Column(controls=controls, spacing=4),
-            padding=16,
+            padding=12,
             bgcolor=ft.Colors.WHITE,
             border_radius=12,
             expand=True,
@@ -225,7 +227,7 @@ class DashboardPage(ft.View):
         self._body.controls = [
             # --- KPIs ---
             self._section_title("Resumen de ventas"),
-            ft.Row(
+            ft.Column(
                 controls=[
                     self._kpi_card(
                         DASHBOARD_KPI_TODAY,
@@ -246,7 +248,7 @@ class DashboardPage(ft.View):
                         ft.Colors.ORANGE_700,
                     ),
                 ],
-                spacing=12,
+                spacing=8,
             ),
 
             # --- Última venta ---

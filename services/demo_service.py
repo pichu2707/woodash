@@ -43,6 +43,17 @@ _PRODUCT_NAMES = [
 ]
 _PRODUCT_TYPES = ["simple", "variable", "simple", "simple", "variable", "simple", "simple", "variable"]
 _PRODUCT_PRICES = [19.95, 39.95, 29.95, 34.95, 45.95, 24.95, 59.95, 129.95]
+# Categorías por producto (mismo índice que _PRODUCT_NAMES)
+_PRODUCT_CATEGORIES = [
+    [{"id": 10, "name": "Camisetas"}],
+    [{"id": 11, "name": "Pantalones"}],
+    [{"id": 12, "name": "Vestidos"}],
+    [{"id": 13, "name": "Sudaderas"}],
+    [{"id": 14, "name": "Camisas"}],
+    [{"id": 12, "name": "Vestidos"}],
+    [{"id": 15, "name": "Chaquetas"}],
+    [{"id": 15, "name": "Chaquetas"}],
+]
 
 # Variaciones por producto variable: (sufijo_nombre, precio)
 _VARIATIONS: dict[str, list[tuple[str, float]]] = {
@@ -83,6 +94,7 @@ def _make_products(n: int = 8) -> list[dict[str, Any]]:
         product_type = _PRODUCT_TYPES[i % len(_PRODUCT_TYPES)]
         base_price = _PRODUCT_PRICES[i % len(_PRODUCT_PRICES)]
 
+        categories = _PRODUCT_CATEGORIES[i % len(_PRODUCT_CATEGORIES)]
         products.append({
             "id": parent_id,
             "name": name,
@@ -93,6 +105,7 @@ def _make_products(n: int = 8) -> list[dict[str, Any]]:
             "parent": 0,
             "status": "publish",
             "stock_quantity": random.randint(5, 50),
+            "categories": categories,
         })
 
         # Generar variaciones para productos variables
@@ -108,6 +121,7 @@ def _make_products(n: int = 8) -> list[dict[str, Any]]:
                     "parent": parent_id,
                     "status": "publish",
                     "stock_quantity": random.randint(1, 20),
+                    "categories": categories,
                 })
                 variation_id += 1
 
