@@ -1,4 +1,27 @@
-.env
+# Entorno virtual
+.venv/
 venv/
-__pycache__/
+app/
+
+# Variables de entorno y credenciales
+.env
 keys.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# uv
+.python-version
+
+# IDEs
+.vscode/
+.idea/
+
+# Pruebas no útiles para comunidad
+prueba.py
