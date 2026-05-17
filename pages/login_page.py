@@ -70,23 +70,23 @@ class LoginPage(ft.View):
         """
         self.url_field = ft.TextField(
             label="URL de la tienda",
-            border_radius=ft.border_radius.all(15),
+            border_radius=ft.BorderRadius.all(15),
             width=400
         )
-
+        
         self.key_field = ft.TextField(
             label="API Key",
             password=True,
             can_reveal_password=True,
-            border_radius=ft.border_radius.all(15),
+            border_radius=ft.BorderRadius.all(15),
             width=400
         )
-
+        
         self.secret_field = ft.TextField(
             label="API Secret",
             password=True,
             can_reveal_password=True,
-            border_radius=ft.border_radius.all(15),
+            border_radius=ft.BorderRadius.all(15),
             width=400
         )
 
@@ -107,7 +107,7 @@ class LoginPage(ft.View):
                 ],
                 spacing=20
             ),
-            padding=ft.padding.only(top=20)
+            padding=ft.Padding(top=20, left=0, right=0, bottom=0)
         )
 
     def connect_woo(self, e: ft.ControlEvent) -> None:
@@ -139,7 +139,7 @@ class LoginPage(ft.View):
 
             response = wcapi.get("products", params={"per_page": 1})
             if response.status_code == 200:
-                self.page.client_storage.set("wc_credentials", {
+                self.page.shared_preferences.set("wc_credentials", {
                     "url": self.url_field.value,
                     "consumer_key": self.key_field.value,
                     "consumer_secret": self.secret_field.value

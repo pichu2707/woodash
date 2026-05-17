@@ -78,7 +78,7 @@ class DataPage(ft.View):
         Esta reconstrucción es necesaria porque `client_storage` solo puede
         serializar tipos básicos (dict, str, int), no objetos de Python.
         """
-        credentials = self.page.client_storage.get("wc_credentials")
+        credentials = self.page.shared_preferences.get("wc_credentials")
         if credentials:
             self.wcapi = API(
                 url=credentials["url"],
@@ -179,7 +179,7 @@ class DataPage(ft.View):
                 ],
                 spacing=20
             ),
-            padding=20
+            padding=ft.Padding(all=20)
         )
 
     def _build_table(self) -> ft.DataTable:

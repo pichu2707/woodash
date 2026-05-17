@@ -83,7 +83,7 @@ class AnalyticsPage(ft.View):
         Este método es idéntico al de `DataPage` porque la API de WooCommerce
         no es serializable y debe reconstruirse en cada vista que la necesite.
         """
-        credentials = self.page.client_storage.get("wc_credentials")
+        credentials = self.page.shared_preferences.get("wc_credentials")
         if credentials:
             self.wcapi = API(
                 url=credentials["url"],

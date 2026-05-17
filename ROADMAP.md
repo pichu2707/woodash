@@ -1,7 +1,7 @@
 # ROADMAP — WooDash
 
 > **Hoja de ruta técnica del proyecto**  
-> Última actualización: 2026-05-17  
+> Última actualización: 2026-05-17 (Fase 1 completa)  
 > Estado: En desarrollo activo
 
 ---
@@ -12,7 +12,7 @@
 | ------------------ | -------------------------------------------------------------- |
 | **Nombre**         | WooDash                                                        |
 | **Descripción**    | App móvil de analítica en tiempo real para tiendas WooCommerce |
-| **Stack**          | Python 3.12 · Flet 0.25.2 · WooCommerce REST API v3            |
+| **Stack**          | Python 3.12 · Flet 0.85.1 · WooCommerce REST API v3            |
 | **Target**         | Android · iOS · Web                                            |
 | **Gestor de deps** | `uv` (pyproject.toml)                                          |
 | **Repositorio**    | git / rama `master`                                            |
@@ -37,28 +37,44 @@
 
 > Objetivo: Base sólida y actualizada antes de añadir funcionalidad
 
-- [ ] **1.1** Auditar y consolidar dependencias
+- [x] **1.1** Auditar y consolidar dependencias
   - `pyproject.toml` solo declara `flet>=0.85.1` pero `requirements.txt` tiene `flet==0.25.2` → alinear
   - Decidir si se usa `uv` o `pip` como gestor único y eliminar el otro
   - Eliminar el entorno `venv/` huérfano (existe `app/` y `.venv/` además de `venv/`)
 
-- [ ] **1.2** Actualizar `flet` a la versión estable más reciente
+- [x] **1.2** Actualizar `flet` a la versión estable más reciente
   - Revisar breaking changes entre `0.25.x` y la versión actual
   - `ft.UserControl` fue deprecado en Flet → migrar a `ft.Column` / `ft.Container` como clase base o usar `ft.Control` directamente
   - `ft.MaterialState` → renombrado a `ft.ControlState` (ya migrado en `login_page.py`, pendiente en `filter_date.py` y `datos.py`)
   - `ft.colors` (minúsculas) → `ft.Colors` (enum), revisar todas las ocurrencias
 
-- [ ] **1.3** Limpiar archivos huérfanos
+- [x] **1.3** Limpiar archivos huérfanos
   - `app.py` — dos funciones `main()` duplicadas, código comentado → eliminar o convertir en archivo de pruebas
   - `prueba.py` — verificar contenido y eliminar si es temporal
   - `datos.py` — lógica duplicada con `pages/data_page.py` → consolidar o eliminar
   - `keys.txt` — credenciales en texto plano → agregar al `.gitignore` inmediatamente
 
-- [ ] **1.4** Establecer `.gitignore` completo
+- [x] **1.4** Establecer `.gitignore` completo
   - Asegurar que `keys.txt`, `.env`, `*.pyc`, `__pycache__/`, `.venv/`, `venv/`, `app/` están ignorados
 
-- [ ] **1.5** Documentar variables de entorno necesarias
-  - Crear `.env.example` con `WC_URL`, `WC_CONSUMER_KEY`, `WC_CONSUMER_SECRET`
+- [x] **1.5** Documentar variables de entorno necesarias
+  - `.env.example` creado con `WC_URL`, `WC_CONSUMER_KEY`, `WC_CONSUMER_SECRET`
+  - Incluye instrucciones paso a paso para obtener las credenciales en WordPress
+  - Variables opcionales reservadas para futuras funcionalidades documentadas como comentarios
+
+- [x] **1.6** Sistema de versión automática vinculada a commits (Conventional Commits + Semver)
+  - Herramientas: `commitizen` (asistente + bump local) + `python-semantic-release` (automatización CI/CD)
+  - Hook `commit-msg` en `.git/hooks/` que rechaza commits con formato incorrecto
+  - Reglas de versionado configuradas en `pyproject.toml`:
+    - `fix:` / `perf:` / `revert:` → PATCH (`0.1.0` → `0.1.1`)
+    - `feat:` → MINOR (`0.1.0` → `0.2.0`)
+    - `docs:` / `chore:` / `style:` / `refactor:` / `test:` / `ci:` → sin bump
+    - `feat!:` / cualquier tipo con `!` o `BREAKING CHANGE:` → MAJOR (`0.1.0` → `1.0.0`)
+  - Comandos disponibles:
+    - `uv run cz commit` → asistente interactivo de commit
+    - `uv run cz bump` → calcula y aplica nueva versión + tag
+    - `uv run cz changelog` → genera `CHANGELOG.md`
+    - `uv run semantic-release version` → versión automática desde CI
 
 ---
 

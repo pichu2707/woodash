@@ -2,18 +2,99 @@
 name = "woodash"
 version = "0.1.0"
 description = "App móvil de analítica en tiempo real para tiendas WooCommerce"
-readme = "Readme.md"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "flet>=0.25.2",
+    "flet>=0.85.1",
     "woocommerce>=3.0.0",
     "pandas>=2.2.3",
-    "plotly>=6.0.0",
-    "python-dotenv>=1.0.1",
+    "plotly>=6.7.0",
+    "python-dotenv>=1.2.2",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
     "pytest-mock>=3.14.0",
+    "commitizen>=4.0.0",
+    "python-semantic-release>=9.0.0",
 ]
+
+# =============================================================================
+# Commitizen — validación y formato de commits
+# =============================================================================
+# Uso:
+#   uv run cz commit          → asistente interactivo para escribir el commit
+#   uv run cz bump            → calcula y aplica la nueva versión según commits
+#   uv run cz changelog       → genera CHANGELOG.md desde el historial
+#
+# Tipos de commit y su efecto en la versión:
+#   feat     → sube MINOR  (0.1.0 → 0.2.0)
+#   fix      → sube PATCH  (0.1.0 → 0.1.1)
+#   perf     → sube PATCH  (0.1.0 → 0.1.1)
+#   docs     → sin cambio de versión
+#   style    → sin cambio de versión
+#   refactor → sin cambio de versión
+#   test     → sin cambio de versión
+#   chore    → sin cambio de versión
+#   ci       → sin cambio de versión
+#   BREAKING CHANGE (! en el tipo) → sube MAJOR  (0.1.0 → 1.0.0)
+# =============================================================================
+[tool.commitizen]
+name = "cz_conventional_commits"
+version = "0.1.0"
+version_provider = "pep621"
+version_files = [
+    "pyproject.toml:version",
+    "README.md:versión-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-blue",
+]
+tag_format = "v$version"
+update_changelog_on_bump = true
+major_version_zero = true
+changelog_file = "CHANGELOG.md"
+changelog_incremental = true
+
+# =============================================================================
+# Python Semantic Release — automatización de versiones desde CI/CD
+# =============================================================================
+# Uso:
+#   uv run semantic-release version   → calcula versión, actualiza pyproject.toml y crea tag
+#   uv run semantic-release changelog → regenera CHANGELOG.md completo
+#   uv run semantic-release publish   → publica el tag y crea el release en GitHub
+#
+# Reglas de versionado (Conventional Commits → Semver):
+#   feat:            → MINOR bump  (nueva funcionalidad, no rompe nada)
+#   fix: / perf:     → PATCH bump  (corrección, sin cambios de API)
+#   docs: / chore: / style: / refactor: / test: / ci:  → sin bump
+#   feat!: / fix!:   → MAJOR bump  (breaking change, requiere adaptación)
+#   BREAKING CHANGE: en el cuerpo del commit → MAJOR bump
+# =============================================================================
+[tool.semantic_release]
+version_toml = ["pyproject.toml:project.version"]
+tag_format = "v{version}"
+commit_author = "github-actions <actions@github.com>"
+logging_use_named_masks = true
+allow_zero_version = true
+
+[tool.semantic_release.branches.main]
+match = "(main|master)"
+prerelease = false
+
+[tool.semantic_release.commit_parser_options]
+# Tipos que generan PATCH (fix decimal)
+patch_tags = ["fix", "perf", "revert"]
+# Tipos que generan MINOR (punto completo)
+minor_tags = ["feat"]
+# Tipos que NO generan ningún bump (documentación, estilo, tests…)
+# Todo lo que no esté en patch_tags ni minor_tags es ignorado por defecto
+# Un commit con "!" o "BREAKING CHANGE:" genera MAJOR independientemente del tipo
+
+[tool.semantic_release.changelog]
+changelog_file = "CHANGELOG.md"
+# Secciones visibles en el CHANGELOG y su orden
+[tool.semantic_release.changelog.default_templates.commit_scope]
+[tool.semantic_release.changelog.release_sections]
+features     = "feat"
+bug_fixes    = "fix"
+performance  = "perf"
+reverts      = "revert"

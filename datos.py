@@ -22,7 +22,7 @@ from woocommerce import API
 import datetime
 
 
-class InputData(ft.UserControl):
+class InputData(ft.Column):
     """
     Componente legacy de conexión y visualización de productos (deprecado).
 
@@ -33,76 +33,61 @@ class InputData(ft.UserControl):
     mezcla autenticación, conexión a API y presentación de datos en el
     mismo componente. Las páginas `LoginPage` y `DataPage` son su reemplazo.
 
+    Migrado de `ft.UserControl` (eliminado en Flet 0.70) a `ft.Column`,
+    que es el patrón recomendado en Flet 1.0.
+
     Attributes:
-        page: Instancia de `ft.Page` para mostrar notificaciones.
+        _page: Instancia de `ft.Page` para mostrar notificaciones.
         wcapi: Instancia de `woocommerce.API`, inicialmente `None`.
                Se asigna al conectar correctamente en `buttonClick`.
         data_table: `ft.DataTable` para mostrar los productos.
-                    Inicialmente `None`; se crea en `build`.
         current_start_date: Fecha de inicio del filtro activo (str ``YYYY-MM-DD``).
         current_end_date: Fecha de fin del filtro activo (str ``YYYY-MM-DD``).
     """
 
     def __init__(self, page: ft.Page) -> None:
         """
-        Inicializa el componente con la página y la conexión nula.
+        Inicializa el componente con la página y construye los controles.
+
+        En el patrón Flet 1.0 con `ft.Column`, los controles se crean en
+        `__init__` y se pasan al `super().__init__` como `controls`.
+        No existe un método `build()` separado.
 
         Args:
             page: Instancia de `ft.Page`. Necesaria para mostrar
                   `SnackBar` desde los manejadores de eventos.
         """
-        super().__init__()
-        self.page = page
+        self._page = page
         self.wcapi = None
-        self.data_table = None
-        print("✅ InputData ha sido inicializado correctamente")
 
-    def build(self) -> ft.Column:
-        """
-        Construye el árbol de controles del componente.
-
-        Crea e inicializa como atributos de instancia:
-        - `self.text_field_url`: campo para la URL de la tienda.
-        - `self.text_field_consumer_key`: campo para la API Key (oculto).
-        - `self.text_field_consumer_secret`: campo para el Secret (oculto).
-        - `self.button`: botón "Conectar".
-        - `self.product_filter`: dropdown de producto padre (oculto hasta conectar).
-        - `self.data_table`: tabla de productos (oculta hasta conectar).
-
-        El dropdown y la tabla empiezan con `visible=False` y se muestran
-        solo después de una conexión exitosa en `buttonClick`.
-
-        Returns:
-            `ft.Column` con todos los controles del componente.
-        """
         self.text_field_url = ft.TextField(
             hint_text="URL de la tienda",
-            border_radius=ft.border_radius.all(15),
-            content_padding=ft.padding.symmetric(horizontal=20, vertical=15),
+            border_radius=ft.BorderRadius.all(15),
+            content_padding=ft.Padding(horizontal=20, vertical=15),
         )
 
         self.text_field_consumer_key = ft.TextField(
             hint_text="API Key de WooCommerce",
             password=True,
             can_reveal_password=True,
-            border_radius=ft.border_radius.all(15),
-            content_padding=ft.padding.symmetric(horizontal=20, vertical=15),
+            border_radius=ft.BorderRadius.all(15),
+            content_padding=ft.Padding(horizontal=20, vertical=15),
         )
 
         self.text_field_consumer_secret = ft.TextField(
             hint_text="Secret Key de WooCommerce",
             password=True,
             can_reveal_password=True,
-            border_radius=ft.border_radius.all(15),
-            content_padding=ft.padding.symmetric(horizontal=20, vertical=15),
+            border_radius=ft.BorderRadius.all(15),
+            content_padding=ft.Padding(horizontal=20, vertical=15),
         )
 
         self.button = ft.ElevatedButton(
             "Conectar",
             on_click=self.buttonClick,
             style=ft.ButtonStyle(
-                color={ft.MaterialState.DEFAULT: "white"},
-                bgcolor={ft.MaterialState.DEFAULT: "blue"},
+                color={ft.ControlState.DEFAULT: "white"},
+                bgcolor={ft.ControlState.DEFAULT: "blue"},
             ),
         )
 
@@ -125,7 +110,7 @@ class InputData(ft.UserControl):
             visible=False
         )
 
-        return ft.Column(
+        super().__init__(
             controls=[
                 self.text_field_url,
                 self.text_field_consumer_key,
@@ -136,6 +121,7 @@ class InputData(ft.UserControl):
             ],
             spacing=10,
         )
+        print("✅ InputData ha sido inicializado correctamente")
 
     def buttonClick(self, e: ft.ControlEvent) -> None:
         """
@@ -166,7 +152,7 @@ class InputData(ft.UserControl):
 
         if not url or not consumer_key or not consumer_secret:
             print("⚠️ Error: Debes introducir los datos de conexión")
-            self.page.show_snack_bar(
+            self._page.show_snack_bar(
                 ft.SnackBar(content=ft.Text("Por favor, completa todos los campos"))
             )
             return
@@ -182,7 +168,7 @@ class InputData(ft.UserControl):
             response = self.wcapi.get("products")
             if response.status_code == 200:
                 print("✅ Conexión exitosa con WooCommerce")
-                self.page.show_snack_bar(
+                self._page.show_snack_bar(
                     ft.SnackBar(content=ft.Text("Conexión exitosa!"))
                 )
                 self.load_parent_products()
@@ -194,7 +180,7 @@ class InputData(ft.UserControl):
 
         except Exception as e:
             print(f"⚠️ Error de conexión: {str(e)}")
-            self.page.show_snack_bar(
+            self._page.show_snack_bar(
                 ft.SnackBar(content=ft.Text(f"Error de conexión: {str(e)}"))
             )
 
