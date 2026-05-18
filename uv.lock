@@ -1064,7 +1064,7 @@ wheels = [
 
 [[package]]
 name = "woodash"
-version = "0.4.0"
+version = "0.4.1"
 source = { virtual = "." }
 dependencies = [
     { name = "flet" },
@@ -1087,7 +1087,7 @@ dev = [
 requires-dist = [
     { name = "flet", specifier = ">=0.85.1" },
     { name = "flet-charts", specifier = ">=0.85.1" },
-    { name = "pandas", specifier = ">=3.0.0" },
+    { name = "pandas", specifier = ">=2.0.0" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "woocommerce", specifier = ">=3.0.0" },
 ]
