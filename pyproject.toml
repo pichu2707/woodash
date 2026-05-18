@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "flet>=0.85.1",
     "woocommerce>=3.0.0",
-    "pandas>=3.0.0",
+    "pandas>=2.0.0",
     "python-dotenv>=1.2.2",
     "flet-charts>=0.85.1",
 ]
