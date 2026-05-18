@@ -81,7 +81,7 @@ class LoginPage(ft.View):
                         src="icon.png",
                         width=90,
                         height=90,
-                        fit=ft.ImageFit.CONTAIN,
+                        fit=ft.BoxFit.CONTAIN,
                     ),
                     alignment=ft.alignment.center,
                     padding=ft.Padding(left=0, right=0, top=8, bottom=4),

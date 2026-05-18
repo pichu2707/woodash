@@ -153,6 +153,7 @@ class OrdersPage(ft.View):
             ],
             spacing=20,
             expand=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
         return self._body
 
@@ -276,7 +277,11 @@ class OrdersPage(ft.View):
                 )
             )
 
-        return ft.Column(controls=cards, spacing=8)
+        return ft.Column(
+            controls=cards,
+            spacing=8,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
 
     # ------------------------------------------------------------------
     # Filtros
@@ -369,6 +374,7 @@ class OrdersPage(ft.View):
         self._charts_column = ft.Column(
             controls=self._build_charts(self._all_orders),
             spacing=16,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
         return self._charts_column
 
@@ -514,7 +520,11 @@ class OrdersPage(ft.View):
             on_click=self._next_page,
             disabled=True,
         )
-        self._table_column = ft.Column(spacing=8, expand=True)
+        self._table_column = ft.Column(
+            spacing=8,
+            expand=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
 
         self._render_table(self._all_orders)
 
@@ -528,6 +538,7 @@ class OrdersPage(ft.View):
                 self._table_column,
             ],
             spacing=10,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
     def _render_table(self, orders: list[dict]) -> None:

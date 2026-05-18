@@ -127,7 +127,11 @@ class AnalyticsPage(ft.View):
         Returns:
             ``ft.Column`` donde se insertan los gráficos dinámicamente.
         """
-        self.charts_column = ft.Column(spacing=30, expand=True)
+        self.charts_column = ft.Column(
+            spacing=30,
+            expand=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
         return self.charts_column
 
     def _card(self, title: str, content: ft.Control) -> ft.Container:

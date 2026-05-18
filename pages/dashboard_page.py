@@ -123,6 +123,7 @@ class DashboardPage(ft.View):
                 )
             ],
             spacing=24,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
         return self._body
 
@@ -266,6 +267,7 @@ class DashboardPage(ft.View):
                     ),
                 ],
                 spacing=8,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             ),
             # --- Resumen por estado ---
             self._section_title(DASHBOARD_ORDERS_BY_STATUS),

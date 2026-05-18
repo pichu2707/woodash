@@ -259,7 +259,11 @@ class DataPage(ft.View):
         que sea completamente responsive en mobile: cada producto ocupa
         el ancho completo de la pantalla con sus campos apilados.
         """
-        self._cards_column = ft.Column(spacing=8, expand=True)
+        self._cards_column = ft.Column(
+            spacing=8,
+            expand=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
         return self._cards_column
 
     def _build_csv_button(self) -> ft.Row:
