@@ -123,6 +123,59 @@
 
 ---
 
+### FASE 3.10 — Multicuenta *(media complejidad)*
+
+> Objetivo: Gestionar varias tiendas WooCommerce desde una sola app
+
+- [ ] **3.10.1** Almacenar múltiples perfiles de tienda en `shared_preferences`
+  - Cada perfil: nombre de tienda, URL, Consumer Key, Consumer Secret
+  - Guardar hasta N tiendas (sin límite fijo)
+- [ ] **3.10.2** Pantalla de selección de tienda al arrancar
+  - Lista de tiendas guardadas con nombre + URL
+  - Botón "Añadir tienda nueva" → flujo de login normal
+  - Botón "Editar / Eliminar" por tienda
+- [ ] **3.10.3** Cambio de tienda activa desde el dashboard
+  - Selector rápido en la cabecera del dashboard
+  - Recarga automática de datos al cambiar de tienda
+
+---
+
+### FASE 3.11 — Lector de QR de WooCommerce *(media complejidad)*
+
+> Objetivo: Conectar con una tienda escaneando el QR generado por el plugin
+
+- [ ] **3.11.1** Integrar plugin de cámara en el APK (`mobile_scanner` via Flutter)
+  - Añadir dependencia Flutter al build de Flet
+  - Permisos de cámara en `AndroidManifest.xml`
+- [ ] **3.11.2** Pantalla de escaneo de QR en login
+  - Botón "Escanear QR" abre la cámara
+  - Parsea el resultado como link `woodash://connect?...`
+  - Rellena el formulario automáticamente y conecta
+
+---
+
+### FASE 3.12 — Inteligencia Artificial con Gemini *(alta complejidad)*
+
+> Objetivo: Añadir análisis inteligente de datos de ventas via Gemini API
+
+- [ ] **3.12.1** Integración con Gemini API (google-generativeai)
+  - Añadir dependencia `google-generativeai` al proyecto
+  - Pantalla de configuración para introducir API Key de Gemini
+  - Guardar API Key en `shared_preferences` cifrada
+- [ ] **3.12.2** Análisis automático del dashboard
+  - Botón "Analizar con IA" en el dashboard
+  - Envía KPIs, Top5, tendencias a Gemini
+  - Muestra resumen en lenguaje natural: "Esta semana has vendido un 23% más..."
+- [ ] **3.12.3** Chat de preguntas sobre tus datos
+  - Pantalla de chat (`/ai`) donde el usuario puede preguntar
+  - Ejemplos: "¿Cuál es mi producto más rentable?", "¿Cuándo vendo más?"
+  - Gemini recibe contexto de la tienda + datos recientes
+- [ ] **3.12.4** Alertas inteligentes
+  - Detecta caídas de ventas, stock bajo, pedidos pendientes acumulados
+  - Notificación en el dashboard con recomendación de acción
+
+---
+
 ### FASE 4 — Optimización de código ✅
 
 > Objetivo: Rendimiento, mantenibilidad y calidad
