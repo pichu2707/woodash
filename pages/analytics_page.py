@@ -500,6 +500,7 @@ def _build_android_analytics(page: ft.Page) -> None:
     daily_col = ft.Column([], spacing=4)
     status_col = ft.Column([], spacing=4)
     top_products_col = ft.Column([], spacing=4)
+    chart_container = ft.Column([], spacing=4)  # gráfico de barras si flet-charts funciona
 
     async def load_data():
         try:
@@ -544,6 +545,36 @@ def _build_android_analytics(page: ft.Page) -> None:
             top_products_col.controls = [ft.Text("Top productos (30 días):", size=15, weight=ft.FontWeight.W_600)]
             for name, qty in product_counts.most_common(5):
                 top_products_col.controls.append(ft.Text(f"  {name}: {qty} uds", size=13))
+
+            # Test gráfico de barras con flet-charts
+            try:
+                import flet_charts as ftc
+                bar_groups = []
+                days_sorted = sorted(daily_rev)[-7:]
+                max_val = max(daily_rev[d] for d in days_sorted) if days_sorted else 1
+                for i, day in enumerate(days_sorted):
+                    val = daily_rev[day]
+                    bar_groups.append(ftc.BarChartGroup(
+                        x=i,
+                        bar_rods=[ftc.BarChartRod(
+                            from_y=0,
+                            to_y=val,
+                            color=ft.Colors.INDIGO_400,
+                            width=20,
+                            border_radius=4,
+                        )],
+                    ))
+                chart_container.controls = [
+                    ft.Text("Ingresos últimos 7 días (gráfico):", size=15, weight=ft.FontWeight.W_600),
+                    ftc.BarChart(
+                        bar_groups=bar_groups,
+                        max_y=max_val * 1.2,
+                        height=200,
+                        expand=True,
+                    ),
+                ]
+            except Exception as chart_ex:
+                chart_container.controls = [ft.Text(f"Gráfico no disponible: {chart_ex}", size=12, color=ft.Colors.GREY_500)]
 
             status_text.value = ""
             page.update()
