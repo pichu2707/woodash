@@ -173,21 +173,34 @@ async def main(page: ft.Page) -> None:
     page.on_route_change = route_change
     page.on_view_pop = view_pop
 
-    # TEST: ¿funciona ft.Container(content=ft.Column(...)) fresh en main()?
-    _alog("testing Container+Column from main() body")
-    page.add(ft.Container(
-        content=ft.Column([
-            ft.Text("CONTAINER+COLUMN TEST", size=28, weight=ft.FontWeight.BOLD, color="green"),
-            ft.Text("Línea 2", size=16),
-            ft.TextField(label="Campo de texto"),
-            ft.ElevatedButton("Botón", on_click=lambda e: None),
-            ft.Divider(),
-            ft.Text("Línea final", size=14, color="blue"),
-        ]),
-        padding=20,
-        expand=True,
-    ))
-    _alog("Container+Column added")
+    # Sistema de navegación Android
+    async def _android_navigate(route: str) -> None:
+        _alog(f"navigating to {route}")
+        page.controls.clear()
+        page.update()
+        if route == "/":
+            from pages.login_page import _build_android_login
+            _build_android_login(page)
+        elif route == "/dashboard":
+            from pages.dashboard_page import _build_android_dashboard
+            _build_android_dashboard(page)
+        elif route == "/orders":
+            from pages.orders_page import _build_android_orders
+            _build_android_orders(page)
+        elif route == "/analytics":
+            from pages.analytics_page import _build_android_analytics
+            _build_android_analytics(page)
+        elif route == "/data":
+            from pages.data_page import _build_android_data
+            _build_android_data(page)
+        _alog(f"navigation to {route} done")
+
+    page.data = {"navigate": _android_navigate}
+
+    _alog("building Android UI directly")
+    from pages.login_page import _build_android_login
+    _build_android_login(page)
+    _alog("Android UI built")
 
 
 def _alog(msg: str) -> None:

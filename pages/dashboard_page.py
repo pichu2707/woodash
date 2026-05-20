@@ -485,46 +485,81 @@ class DashboardPage(ft.View):
 
 
 def _build_android_dashboard(page: ft.Page) -> None:
-    """Dashboard simplificado para Android — evita ft.View wrapper."""
+    """Dashboard completo para Android usando Container+Column fresh."""
     import asyncio
+    from datetime import datetime
+    from collections import Counter
     from services.app_state import AppState
     from services.woocommerce_service import WooCommerceService
     from i18n.es import (
-        DASHBOARD_TITLE, DASHBOARD_LOADING,
+        DASHBOARD_TITLE, DASHBOARD_LOADING, DASHBOARD_CURRENCY,
         DASHBOARD_KPI_TODAY, DASHBOARD_KPI_WEEK, DASHBOARD_KPI_MONTH,
-        DASHBOARD_CURRENCY,
+        DASHBOARD_KPI_TOP5, DASHBOARD_KPI_LAST_SALE, DASHBOARD_NO_SALES,
+        DASHBOARD_ORDERS_BY_STATUS,
     )
 
     state = AppState.from_page(page)
     navigate = page.data.get("navigate") if page.data else None
 
     status = ft.Text(DASHBOARD_LOADING, color=ft.Colors.BLUE_600)
-    sales_today = ft.Text("")
-    sales_week = ft.Text("")
-    sales_month = ft.Text("")
+    kpi_today = ft.Text("", size=16)
+    kpi_week = ft.Text("", size=16)
+    kpi_month = ft.Text("", size=16)
+    last_sale = ft.Text("", size=14, color=ft.Colors.GREY_700)
+    top5_col = ft.Column([], spacing=4)
+    status_col = ft.Column([], spacing=4)
 
     async def load_data():
         try:
             svc = WooCommerceService(state.credentials)
-            orders = svc.get_orders(per_page=100, status="completed")
-            from datetime import datetime
+            orders = await asyncio.to_thread(svc.get_orders, per_page=100)
             now = datetime.now()
-            today = sum(float(o.get("total", 0)) for o in orders
-                       if o.get("date_created", "")[:10] == now.strftime("%Y-%m-%d"))
-            week = sum(float(o.get("total", 0)) for o in orders
-                      if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 7)
-            month = sum(float(o.get("total", 0)) for o in orders
-                       if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30)
+
+            completed = [o for o in orders if o.get("status") == "completed"]
+            today_sales = sum(float(o.get("total", 0)) for o in completed
+                             if o.get("date_created", "")[:10] == now.strftime("%Y-%m-%d"))
+            week_sales = sum(float(o.get("total", 0)) for o in completed
+                            if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 7)
+            month_sales = sum(float(o.get("total", 0)) for o in completed
+                             if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30)
+
+            kpi_today.value = f"{DASHBOARD_KPI_TODAY}: {DASHBOARD_CURRENCY}{today_sales:.2f}"
+            kpi_week.value = f"{DASHBOARD_KPI_WEEK}: {DASHBOARD_CURRENCY}{week_sales:.2f}"
+            kpi_month.value = f"{DASHBOARD_KPI_MONTH}: {DASHBOARD_CURRENCY}{month_sales:.2f}"
+
+            # Última venta
+            if orders:
+                o = orders[0]
+                billing = o.get("billing", {})
+                name = f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip()
+                last_sale.value = f"{DASHBOARD_KPI_LAST_SALE}: {name} · {DASHBOARD_CURRENCY}{o.get('total', '0')} · {o.get('status', '')}"
+            else:
+                last_sale.value = DASHBOARD_NO_SALES
+
+            # Top 5 productos
+            product_counts: Counter = Counter()
+            for o in completed:
+                for item in o.get("line_items", []):
+                    product_counts[item.get("name", "?")] += item.get("quantity", 1)
+            top5_col.controls.clear()
+            top5_col.controls.append(ft.Text(DASHBOARD_KPI_TOP5, size=15, weight=ft.FontWeight.W_600))
+            for name, qty in product_counts.most_common(5):
+                top5_col.controls.append(ft.Text(f"  {name}: {qty} uds", size=13))
+
+            # Pedidos por estado
+            status_counts = Counter(o.get("status", "?") for o in orders)
+            status_col.controls.clear()
+            status_col.controls.append(ft.Text(DASHBOARD_ORDERS_BY_STATUS, size=15, weight=ft.FontWeight.W_600))
+            for s, cnt in status_counts.most_common():
+                status_col.controls.append(ft.Text(f"  {s}: {cnt}", size=13))
+
             status.value = ""
-            sales_today.value = f"{DASHBOARD_KPI_TODAY}: {DASHBOARD_CURRENCY}{today:.2f}"
-            sales_week.value = f"{DASHBOARD_KPI_WEEK}: {DASHBOARD_CURRENCY}{week:.2f}"
-            sales_month.value = f"{DASHBOARD_KPI_MONTH}: {DASHBOARD_CURRENCY}{month:.2f}"
             page.update()
         except Exception as ex:
-            status.value = f"Error cargando datos: {ex}"
+            status.value = f"Error: {ex}"
             page.update()
 
-    async def go_back(e):
+    async def go_logout(e):
         if navigate:
             await navigate("/")
 
@@ -540,16 +575,32 @@ def _build_android_dashboard(page: ft.Page) -> None:
         if navigate:
             await navigate("/data")
 
-    page.add(ft.Text(DASHBOARD_TITLE, size=28, weight=ft.FontWeight.BOLD))
-    page.add(ft.TextButton("← Cerrar sesión", on_click=go_back))
-    page.add(ft.Divider())
-    page.add(status)
-    page.add(sales_today)
-    page.add(sales_week)
-    page.add(sales_month)
-    page.add(ft.Divider())
-    page.add(ft.ElevatedButton("📦 Ver Pedidos", on_click=go_orders))
-    page.add(ft.ElevatedButton("📊 Ver Analíticas", on_click=go_analytics))
-    page.add(ft.ElevatedButton("🛍️ Ver Productos", on_click=go_data))
+    page.add(ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.Text(DASHBOARD_TITLE, size=28, weight=ft.FontWeight.BOLD),
+                ft.TextButton("← Cerrar sesión", on_click=go_logout),
+                ft.Divider(),
+                status,
+                kpi_today,
+                kpi_week,
+                kpi_month,
+                ft.Divider(),
+                last_sale,
+                ft.Divider(),
+                top5_col,
+                ft.Divider(),
+                status_col,
+                ft.Divider(),
+                ft.ElevatedButton("📦 Pedidos", on_click=go_orders),
+                ft.ElevatedButton("📊 Analíticas", on_click=go_analytics),
+                ft.ElevatedButton("🛍️ Productos", on_click=go_data),
+            ],
+            scroll=ft.ScrollMode.AUTO,
+            spacing=8,
+        ),
+        padding=20,
+        expand=True,
+    ))
 
     asyncio.create_task(load_data())

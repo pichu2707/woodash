@@ -403,15 +403,30 @@ class LoginPage(ft.View):
 
 def _build_android_login(page: ft.Page) -> None:
     """
-    Construye la UI de login directamente en la página para Android.
-    Evita usar ft.View como wrapper ya que bloquea page.add() en Android.
+    Construye la UI de login para Android usando Container+Column fresh.
+    Los controles se construyen desde cero para evitar el problema de parent.
     """
     url_field = ft.TextField(label=LOGIN_FIELD_URL, hint_text="https://mi-tienda.com", expand=True)
     key_field = ft.TextField(label=LOGIN_FIELD_KEY, expand=True)
     secret_field = ft.TextField(label=LOGIN_FIELD_SECRET, expand=True, password=True, can_reveal_password=True)
+    link_field = ft.TextField(
+        hint_text=LOGIN_LINK_FIELD_HINT,
+        expand=True,
+        multiline=True,
+        min_lines=2,
+        max_lines=4,
+    )
     status_text = ft.Text("", color=ft.Colors.RED_600)
     progress = ft.ProgressRing(visible=False, width=24, height=24)
-    connect_btn = ft.ElevatedButton(LOGIN_BUTTON)
+    connect_btn = ft.ElevatedButton(LOGIN_BUTTON, icon=ft.Icons.LOGIN)
+    link_btn = ft.ElevatedButton(
+        LOGIN_LINK_BUTTON,
+        icon=ft.Icons.LINK,
+        style=ft.ButtonStyle(
+            color={ft.ControlState.DEFAULT: "white"},
+            bgcolor={ft.ControlState.DEFAULT: ft.Colors.INDIGO_600},
+        ),
+    )
 
     async def do_connect(e):
         url = url_field.value.strip()
@@ -430,14 +445,12 @@ def _build_android_login(page: ft.Page) -> None:
         try:
             creds = WooCredentials(url=url, consumer_key=key, consumer_secret=secret)
             svc = WooCommerceService(creds)
-            svc.get_orders(per_page=1)  # Valida credenciales
+            svc.get_orders(per_page=1)
             state = AppState.from_page(page)
             await state.authenticate(svc, page)
             navigate = page.data.get("navigate") if page.data else None
             if navigate:
                 await navigate("/dashboard")
-            else:
-                await page.push_route("/dashboard")
         except Exception as ex:
             status_text.value = f"{LOGIN_ERROR_CONNECTION}: {ex}"
             status_text.color = ft.Colors.RED_600
@@ -445,18 +458,54 @@ def _build_android_login(page: ft.Page) -> None:
             progress.visible = False
             page.update()
 
-    connect_btn.on_click = do_connect
+    async def do_connect_link(e):
+        raw = link_field.value.strip()
+        if not raw:
+            status_text.value = LOGIN_LINK_ERROR_EMPTY
+            status_text.color = ft.Colors.RED_600
+            page.update()
+            return
+        try:
+            creds = parse_connection_link(raw)
+            url_field.value = creds.url
+            key_field.value = creds.consumer_key
+            secret_field.value = creds.consumer_secret
+            page.update()
+            await do_connect(e)
+        except LinkParseError:
+            status_text.value = LOGIN_LINK_ERROR_FORMAT
+            status_text.color = ft.Colors.RED_600
+            page.update()
 
-    # Pre-fill URL if available
+    connect_btn.on_click = do_connect
+    link_btn.on_click = do_connect_link
+
     state = AppState.from_page(page)
     if state.is_authenticated and state.credentials:
         url_field.value = state.credentials.url
 
-    page.add(ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD))
-    page.add(ft.Text(LOGIN_TITLE, size=18))
-    page.add(url_field)
-    page.add(key_field)
-    page.add(secret_field)
-    page.add(progress)
-    page.add(status_text)
-    page.add(connect_btn)
+    page.add(ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+                ft.Text(LOGIN_TITLE, size=18, text_align=ft.TextAlign.CENTER),
+                ft.Divider(),
+                ft.Text(LOGIN_LINK_SECTION_TITLE, size=16, weight=ft.FontWeight.W_600),
+                ft.Text(LOGIN_LINK_SECTION_SUBTITLE, size=13, color=ft.Colors.GREY_600),
+                link_field,
+                link_btn,
+                ft.Divider(),
+                ft.Text(LOGIN_DIVIDER_MANUAL, size=14, color=ft.Colors.GREY_600, text_align=ft.TextAlign.CENTER),
+                url_field,
+                key_field,
+                secret_field,
+                progress,
+                status_text,
+                connect_btn,
+            ],
+            scroll=ft.ScrollMode.AUTO,
+            spacing=12,
+        ),
+        padding=20,
+        expand=True,
+    ))

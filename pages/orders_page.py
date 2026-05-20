@@ -656,42 +656,92 @@ class OrdersPage(ft.View):
 
 
 def _build_android_orders(page: ft.Page) -> None:
-    """Página de pedidos para Android — evita ft.View wrapper."""
+    """Página de pedidos para Android — Container+Column fresh."""
     import asyncio
     from services.app_state import AppState
     from services.woocommerce_service import WooCommerceService
+    from i18n.es import (
+        ORDERS_TITLE, ORDERS_STATUS_ALL, ORDERS_STATUS_COMPLETED,
+        ORDERS_STATUS_PROCESSING, ORDERS_STATUS_PENDING, ORDERS_STATUS_CANCELLED,
+        ORDERS_TABLE_EMPTY,
+    )
 
     state = AppState.from_page(page)
     navigate = page.data.get("navigate") if page.data else None
 
-    status = ft.Text("Cargando pedidos...", color=ft.Colors.BLUE_600)
-    order_controls: list = []
+    all_orders: list = []
+    status_text = ft.Text("Cargando pedidos...", color=ft.Colors.BLUE_600)
+    orders_col = ft.Column([], spacing=6, scroll=ft.ScrollMode.AUTO)
+    status_filter = ft.Dropdown(
+        label="Estado",
+        options=[
+            ft.dropdown.Option("all", ORDERS_STATUS_ALL),
+            ft.dropdown.Option("completed", ORDERS_STATUS_COMPLETED),
+            ft.dropdown.Option("processing", ORDERS_STATUS_PROCESSING),
+            ft.dropdown.Option("pending", ORDERS_STATUS_PENDING),
+            ft.dropdown.Option("cancelled", ORDERS_STATUS_CANCELLED),
+        ],
+        value="all",
+        expand=True,
+    )
+
+    def render_orders(orders):
+        orders_col.controls.clear()
+        filtered = [o for o in orders
+                   if status_filter.value == "all" or o.get("status") == status_filter.value]
+        if not filtered:
+            orders_col.controls.append(ft.Text(ORDERS_TABLE_EMPTY, color=ft.Colors.GREY_600))
+        for o in filtered:
+            num = o.get("number", "?")
+            total = o.get("total", "0")
+            st = o.get("status", "")
+            date = o.get("date_created", "")[:10]
+            billing = o.get("billing", {})
+            name = f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip() or "Cliente"
+            items = ", ".join(i.get("name", "") for i in o.get("line_items", [])[:2])
+            orders_col.controls.append(ft.Text(
+                f"#{num} · {name}\n{items}\n{total}€ · {st} · {date}",
+                size=13,
+            ))
+            orders_col.controls.append(ft.Divider(height=1))
+        page.update()
+
+    def on_filter_change(e):
+        render_orders(all_orders)
+
+    status_filter.on_select = on_filter_change
 
     async def load_data():
+        nonlocal all_orders
         try:
             svc = WooCommerceService(state.credentials)
-            orders = await asyncio.to_thread(svc.get_orders, per_page=20)
-            status.value = f"{len(orders)} pedidos recientes"
-            page.update()
-            for o in orders:
-                num = o.get("number", "?")
-                total = o.get("total", "0")
-                status_o = o.get("status", "")
-                date = o.get("date_created", "")[:10]
-                billing = o.get("billing", {})
-                name = f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip()
-                page.add(ft.Text(f"#{num} · {name} · {total}€ · {status_o} · {date}"))
+            all_orders = await asyncio.to_thread(svc.get_orders, per_page=50)
+            status_text.value = f"{len(all_orders)} pedidos"
+            render_orders(all_orders)
         except Exception as ex:
-            status.value = f"Error: {ex}"
+            status_text.value = f"Error: {ex}"
             page.update()
 
     async def go_back(e):
         if navigate:
             await navigate("/dashboard")
 
-    page.add(ft.Text("Pedidos", size=28, weight=ft.FontWeight.BOLD))
-    page.add(ft.TextButton("← Dashboard", on_click=go_back))
-    page.add(ft.Divider())
-    page.add(status)
+    page.add(ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.Text(ORDERS_TITLE, size=28, weight=ft.FontWeight.BOLD),
+                ft.TextButton("← Dashboard", on_click=go_back),
+                status_filter,
+                ft.Divider(),
+                status_text,
+                orders_col,
+            ],
+            scroll=ft.ScrollMode.AUTO,
+            spacing=8,
+            expand=True,
+        ),
+        padding=20,
+        expand=True,
+    ))
 
     asyncio.create_task(load_data())

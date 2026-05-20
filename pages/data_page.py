@@ -584,39 +584,92 @@ class DataPage(ft.View):
 
 
 def _build_android_data(page: ft.Page) -> None:
-    """Página de productos para Android — evita ft.View wrapper."""
+    """Página de productos para Android — Container+Column fresh."""
     import asyncio
     from services.app_state import AppState
     from services.woocommerce_service import WooCommerceService
+    from i18n.es import DATA_TITLE, DATA_EMPTY, DATA_FILTER_PRICE_LABEL
 
     state = AppState.from_page(page)
     navigate = page.data.get("navigate") if page.data else None
 
-    status = ft.Text("Cargando productos...", color=ft.Colors.BLUE_600)
+    all_products: list = []
+    status_text = ft.Text("Cargando productos...", color=ft.Colors.BLUE_600)
+    products_col = ft.Column([], spacing=6, scroll=ft.ScrollMode.AUTO)
+    search_field = ft.TextField(label="Buscar producto", expand=True)
+    price_from = ft.TextField(label="Precio desde", width=120, keyboard_type=ft.KeyboardType.NUMBER)
+    price_to = ft.TextField(label="Precio hasta", width=120, keyboard_type=ft.KeyboardType.NUMBER)
+
+    def render_products(products):
+        products_col.controls.clear()
+        query = search_field.value.strip().lower()
+        p_from = float(price_from.value) if price_from.value else None
+        p_to = float(price_to.value) if price_to.value else None
+
+        filtered = products
+        if query:
+            filtered = [p for p in filtered if query in p.get("name", "").lower()]
+        if p_from is not None:
+            filtered = [p for p in filtered if float(p.get("price") or 0) >= p_from]
+        if p_to is not None:
+            filtered = [p for p in filtered if float(p.get("price") or 0) <= p_to]
+
+        if not filtered:
+            products_col.controls.append(ft.Text(DATA_EMPTY, color=ft.Colors.GREY_600))
+        for p in filtered:
+            name = p.get("name", "Sin nombre")
+            price = p.get("price", "0")
+            stock = p.get("stock_quantity", "N/A")
+            sku = p.get("sku", "")
+            pid = p.get("id", "")
+            ptype = p.get("type", "")
+            products_col.controls.append(ft.Text(
+                f"#{pid} · {name}\n{price}€ · Stock: {stock} · {ptype}{' · ' + sku if sku else ''}",
+                size=13,
+            ))
+            products_col.controls.append(ft.Divider(height=1))
+        page.update()
+
+    def on_search_change(e):
+        render_products(all_products)
+
+    search_field.on_change = on_search_change
+    price_from.on_change = on_search_change
+    price_to.on_change = on_search_change
 
     async def load_data():
+        nonlocal all_products
         try:
             svc = WooCommerceService(state.credentials)
-            products = await asyncio.to_thread(svc.get_products, per_page=20)
-            status.value = f"{len(products)} productos"
-            page.update()
-            for p in products:
-                name = p.get("name", "Sin nombre")
-                price = p.get("price", "0")
-                stock = p.get("stock_quantity", "N/A")
-                sku = p.get("sku", "")
-                page.add(ft.Text(f"{name} · {price}€ · Stock: {stock}{' · ' + sku if sku else ''}"))
+            all_products = await asyncio.to_thread(svc.get_products, per_page=50)
+            status_text.value = f"{len(all_products)} productos"
+            render_products(all_products)
         except Exception as ex:
-            status.value = f"Error: {ex}"
+            status_text.value = f"Error: {ex}"
             page.update()
 
     async def go_back(e):
         if navigate:
             await navigate("/dashboard")
 
-    page.add(ft.Text("Productos", size=28, weight=ft.FontWeight.BOLD))
-    page.add(ft.TextButton("← Dashboard", on_click=go_back))
-    page.add(ft.Divider())
-    page.add(status)
+    page.add(ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.Text(DATA_TITLE, size=28, weight=ft.FontWeight.BOLD),
+                ft.TextButton("← Dashboard", on_click=go_back),
+                search_field,
+                ft.Text(DATA_FILTER_PRICE_LABEL, size=13, color=ft.Colors.GREY_600),
+                ft.Row([price_from, price_to], spacing=8),
+                ft.Divider(),
+                status_text,
+                products_col,
+            ],
+            scroll=ft.ScrollMode.AUTO,
+            spacing=8,
+            expand=True,
+        ),
+        padding=20,
+        expand=True,
+    ))
 
     asyncio.create_task(load_data())

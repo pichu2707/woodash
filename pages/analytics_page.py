@@ -484,55 +484,97 @@ class AnalyticsPage(ft.View):
 
 
 def _build_android_analytics(page: ft.Page) -> None:
-    """Página de analíticas para Android — evita ft.View wrapper."""
+    """Página de analíticas para Android — Container+Column fresh."""
     import asyncio
-    from datetime import datetime, timedelta
+    from datetime import datetime
+    from collections import Counter
     from services.app_state import AppState
     from services.woocommerce_service import WooCommerceService
+    from i18n.es import ANALYTICS_TITLE, DASHBOARD_CURRENCY
 
     state = AppState.from_page(page)
     navigate = page.data.get("navigate") if page.data else None
 
-    status = ft.Text("Calculando analíticas...", color=ft.Colors.BLUE_600)
+    status_text = ft.Text("Calculando analíticas...", color=ft.Colors.BLUE_600)
+    summary_col = ft.Column([], spacing=6)
+    daily_col = ft.Column([], spacing=4)
+    status_col = ft.Column([], spacing=4)
+    top_products_col = ft.Column([], spacing=4)
 
     async def load_data():
         try:
             svc = WooCommerceService(state.credentials)
             orders = await asyncio.to_thread(svc.get_orders, per_page=100)
             now = datetime.now()
-            month_orders = [
-                o for o in orders
-                if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30
-            ]
-            total_revenue = sum(float(o.get("total", 0)) for o in month_orders)
-            n_orders = len(month_orders)
-            avg = total_revenue / n_orders if n_orders > 0 else 0
+            month_orders = [o for o in orders
+                           if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30]
 
-            status.value = ""
-            page.add(ft.Text(f"Últimos 30 días", size=18, weight=ft.FontWeight.BOLD))
-            page.add(ft.Text(f"Ingresos totales: {total_revenue:.2f}€"))
-            page.add(ft.Text(f"Número de pedidos: {n_orders}"))
-            page.add(ft.Text(f"Ticket medio: {avg:.2f}€"))
-            page.add(ft.Divider())
+            total_rev = sum(float(o.get("total", 0)) for o in month_orders)
+            n = len(month_orders)
+            avg = total_rev / n if n > 0 else 0
+
+            summary_col.controls = [
+                ft.Text("Últimos 30 días", size=16, weight=ft.FontWeight.W_600),
+                ft.Text(f"Ingresos totales: {DASHBOARD_CURRENCY}{total_rev:.2f}", size=15),
+                ft.Text(f"Número de pedidos: {n}", size=15),
+                ft.Text(f"Ticket medio: {DASHBOARD_CURRENCY}{avg:.2f}", size=15),
+            ]
 
             # Por estado
-            from collections import Counter
-            statuses = Counter(o.get("status", "unknown") for o in month_orders)
-            page.add(ft.Text("Por estado:", size=16, weight=ft.FontWeight.BOLD))
-            for s, count in statuses.most_common():
-                page.add(ft.Text(f"  {s}: {count}"))
+            statuses = Counter(o.get("status", "?") for o in month_orders)
+            status_col.controls = [ft.Text("Por estado:", size=15, weight=ft.FontWeight.W_600)]
+            for s, cnt in statuses.most_common():
+                pct = cnt / n * 100 if n > 0 else 0
+                status_col.controls.append(ft.Text(f"  {s}: {cnt} ({pct:.0f}%)", size=13))
+
+            # Ingresos por día (últimos 7 días)
+            daily_rev: dict = {}
+            for o in month_orders:
+                day = o.get("date_created", "")[:10]
+                daily_rev[day] = daily_rev.get(day, 0) + float(o.get("total", 0))
+            daily_col.controls = [ft.Text("Ingresos por día (últimos 7):", size=15, weight=ft.FontWeight.W_600)]
+            for day in sorted(daily_rev)[-7:]:
+                daily_col.controls.append(ft.Text(f"  {day}: {DASHBOARD_CURRENCY}{daily_rev[day]:.2f}", size=13))
+
+            # Top productos
+            product_counts: Counter = Counter()
+            for o in month_orders:
+                for item in o.get("line_items", []):
+                    product_counts[item.get("name", "?")] += item.get("quantity", 1)
+            top_products_col.controls = [ft.Text("Top productos (30 días):", size=15, weight=ft.FontWeight.W_600)]
+            for name, qty in product_counts.most_common(5):
+                top_products_col.controls.append(ft.Text(f"  {name}: {qty} uds", size=13))
+
+            status_text.value = ""
             page.update()
         except Exception as ex:
-            status.value = f"Error: {ex}"
+            status_text.value = f"Error: {ex}"
             page.update()
 
     async def go_back(e):
         if navigate:
             await navigate("/dashboard")
 
-    page.add(ft.Text("Analíticas", size=28, weight=ft.FontWeight.BOLD))
-    page.add(ft.TextButton("← Dashboard", on_click=go_back))
-    page.add(ft.Divider())
-    page.add(status)
+    page.add(ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.Text(ANALYTICS_TITLE, size=28, weight=ft.FontWeight.BOLD),
+                ft.TextButton("← Dashboard", on_click=go_back),
+                ft.Divider(),
+                status_text,
+                summary_col,
+                ft.Divider(),
+                status_col,
+                ft.Divider(),
+                daily_col,
+                ft.Divider(),
+                top_products_col,
+            ],
+            scroll=ft.ScrollMode.AUTO,
+            spacing=8,
+        ),
+        padding=20,
+        expand=True,
+    ))
 
     asyncio.create_task(load_data())
