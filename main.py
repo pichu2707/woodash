@@ -173,41 +173,21 @@ async def main(page: ft.Page) -> None:
     page.on_route_change = route_change
     page.on_view_pop = view_pop
 
-    # Sistema de navegación para Android
-    # page.push_route() dispara route_change desde función anidada — bloquea.
-    # Usamos un evento asyncio para navegar desde main().
-    _nav_route: list = [None]  # [0] = ruta a navegar, None = sin cambio pendiente
-
-    async def _android_navigate(route: str) -> None:
-        """Navega a una ruta limpiando la página y reconstruyendo la UI."""
-        _alog(f"navigating to {route}")
-        page.controls.clear()
-        page.update()
-        if route == "/":
-            from pages.login_page import _build_android_login
-            _build_android_login(page)
-        elif route == "/dashboard":
-            from pages.dashboard_page import _build_android_dashboard
-            _build_android_dashboard(page)
-        elif route == "/orders":
-            from pages.orders_page import _build_android_orders
-            _build_android_orders(page)
-        elif route == "/analytics":
-            from pages.analytics_page import _build_android_analytics
-            _build_android_analytics(page)
-        elif route == "/data":
-            from pages.data_page import _build_android_data
-            _build_android_data(page)
-        _alog(f"navigation to {route} done")
-
-    # Guardar el navegador en page para que las páginas puedan usarlo
-    page.data = {"navigate": _android_navigate}
-
-    # En Android: construir UI sin instanciar ft.View
-    _alog("building Android UI directly")
-    from pages.login_page import _build_android_login
-    _build_android_login(page)
-    _alog("Android UI built")
+    # TEST: ¿funciona ft.Container(content=ft.Column(...)) fresh en main()?
+    _alog("testing Container+Column from main() body")
+    page.add(ft.Container(
+        content=ft.Column([
+            ft.Text("CONTAINER+COLUMN TEST", size=28, weight=ft.FontWeight.BOLD, color="green"),
+            ft.Text("Línea 2", size=16),
+            ft.TextField(label="Campo de texto"),
+            ft.ElevatedButton("Botón", on_click=lambda e: None),
+            ft.Divider(),
+            ft.Text("Línea final", size=14, color="blue"),
+        ]),
+        padding=20,
+        expand=True,
+    ))
+    _alog("Container+Column added")
 
 
 def _alog(msg: str) -> None:
