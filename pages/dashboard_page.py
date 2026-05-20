@@ -482,3 +482,74 @@ class DashboardPage(ft.View):
             border_radius=12,
             shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.08, ft.Colors.BLACK)),
         )
+
+
+def _build_android_dashboard(page: ft.Page) -> None:
+    """Dashboard simplificado para Android — evita ft.View wrapper."""
+    import asyncio
+    from services.app_state import AppState
+    from services.woocommerce_service import WooCommerceService
+    from i18n.es import (
+        DASHBOARD_TITLE, DASHBOARD_LOADING,
+        DASHBOARD_KPI_TODAY, DASHBOARD_KPI_WEEK, DASHBOARD_KPI_MONTH,
+        DASHBOARD_CURRENCY,
+    )
+
+    state = AppState.from_page(page)
+    navigate = page.data.get("navigate") if page.data else None
+
+    status = ft.Text(DASHBOARD_LOADING, color=ft.Colors.BLUE_600)
+    sales_today = ft.Text("")
+    sales_week = ft.Text("")
+    sales_month = ft.Text("")
+
+    async def load_data():
+        try:
+            svc = WooCommerceService(state.credentials)
+            orders = svc.get_orders(per_page=100, status="completed")
+            from datetime import datetime
+            now = datetime.now()
+            today = sum(float(o.get("total", 0)) for o in orders
+                       if o.get("date_created", "")[:10] == now.strftime("%Y-%m-%d"))
+            week = sum(float(o.get("total", 0)) for o in orders
+                      if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 7)
+            month = sum(float(o.get("total", 0)) for o in orders
+                       if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30)
+            status.value = ""
+            sales_today.value = f"{DASHBOARD_KPI_TODAY}: {DASHBOARD_CURRENCY}{today:.2f}"
+            sales_week.value = f"{DASHBOARD_KPI_WEEK}: {DASHBOARD_CURRENCY}{week:.2f}"
+            sales_month.value = f"{DASHBOARD_KPI_MONTH}: {DASHBOARD_CURRENCY}{month:.2f}"
+            page.update()
+        except Exception as ex:
+            status.value = f"Error cargando datos: {ex}"
+            page.update()
+
+    async def go_back(e):
+        if navigate:
+            await navigate("/")
+
+    async def go_orders(e):
+        if navigate:
+            await navigate("/orders")
+
+    async def go_analytics(e):
+        if navigate:
+            await navigate("/analytics")
+
+    async def go_data(e):
+        if navigate:
+            await navigate("/data")
+
+    page.add(ft.Text(DASHBOARD_TITLE, size=28, weight=ft.FontWeight.BOLD))
+    page.add(ft.TextButton("← Cerrar sesión", on_click=go_back))
+    page.add(ft.Divider())
+    page.add(status)
+    page.add(sales_today)
+    page.add(sales_week)
+    page.add(sales_month)
+    page.add(ft.Divider())
+    page.add(ft.ElevatedButton("📦 Ver Pedidos", on_click=go_orders))
+    page.add(ft.ElevatedButton("📊 Ver Analíticas", on_click=go_analytics))
+    page.add(ft.ElevatedButton("🛍️ Ver Productos", on_click=go_data))
+
+    asyncio.create_task(load_data())

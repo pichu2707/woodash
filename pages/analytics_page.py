@@ -23,8 +23,6 @@ import asyncio
 from datetime import datetime, timedelta
 
 import flet as ft
-import flet_charts as ftc
-import pandas as pd
 
 from i18n.es import (
     ANALYTICS_CHART_CATEGORIES,
@@ -175,6 +173,24 @@ class AnalyticsPage(ft.View):
             notify_error(self._pg, ERROR_NO_CONNECTION)
             return
 
+        # Lazy imports — pueden no estar disponibles en Android
+        try:
+            import pandas as pd
+            import flet_charts as ftc
+            # Guardar referencia para los métodos _build_*
+            self._pd = pd
+            self._ftc = ftc
+        except ImportError as e:
+            self.charts_column.controls.append(
+                ft.Text(
+                    f"Los gráficos de análisis no están disponibles en esta versión móvil.\n({e})",
+                    color=ft.Colors.ORANGE_700,
+                    text_align=ft.TextAlign.CENTER,
+                )
+            )
+            self.update()
+            return
+
         try:
             end_date = datetime.now().date()
             start_date = (datetime.now() - timedelta(days=30)).date()
@@ -220,7 +236,7 @@ class AnalyticsPage(ft.View):
     # Gráficos nativos con flet-charts
     # ------------------------------------------------------------------
 
-    def _build_revenue_chart(self, df: pd.DataFrame) -> None:
+    def _build_revenue_chart(self, df) -> None:
         """
         Construye el gráfico de barras de ingresos por día.
 
@@ -238,10 +254,10 @@ class AnalyticsPage(ft.View):
         dates = list(daily.index)
 
         groups = [
-            ftc.BarChartGroup(
+            self._ftc.BarChartGroup(
                 x=i,
                 rods=[
-                    ftc.BarChartRod(
+                    self._ftc.BarChartRod(
                         from_y=0,
                         to_y=float(daily.iloc[i]),
                         width=16,
@@ -257,7 +273,7 @@ class AnalyticsPage(ft.View):
 
         # Etiquetas del eje X: mostrar cada 5 días para no saturar
         x_labels = [
-            ftc.ChartAxisLabel(
+            self._ftc.ChartAxisLabel(
                 value=i,
                 label=ft.Text(str(dates[i].strftime("%d/%m")), size=10),
             )
@@ -267,7 +283,7 @@ class AnalyticsPage(ft.View):
         # Etiquetas Y: valores abreviados (ej: 1.2k) para que no se pisen
         y_interval = max_val / 4
         y_labels = [
-            ftc.ChartAxisLabel(
+            self._ftc.ChartAxisLabel(
                 value=y_interval * i,
                 label=ft.Text(
                     f"{y_interval * i / 1000:.1f}k"
@@ -280,19 +296,19 @@ class AnalyticsPage(ft.View):
             for i in range(5)
         ]
 
-        chart = ftc.BarChart(
+        chart = self._ftc.BarChart(
             groups=groups,
             max_y=max_val * 1.15,
             interactive=True,
             expand=True,
             height=220,
-            bottom_axis=ftc.ChartAxis(labels=x_labels, show_labels=True),
-            left_axis=ftc.ChartAxis(
+            bottom_axis=self._ftc.ChartAxis(labels=x_labels, show_labels=True),
+            left_axis=self._ftc.ChartAxis(
                 labels=y_labels,
                 show_labels=True,
                 label_size=46,
             ),
-            horizontal_grid_lines=ftc.ChartGridLines(
+            horizontal_grid_lines=self._ftc.ChartGridLines(
                 interval=max_val / 4,
                 color=ft.Colors.GREY_200,
             ),
@@ -300,7 +316,7 @@ class AnalyticsPage(ft.View):
 
         self.charts_column.controls.append(self._card(ANALYTICS_CHART_PRICES, chart))
 
-    def _build_orders_line_chart(self, df: pd.DataFrame) -> None:
+    def _build_orders_line_chart(self, df) -> None:
         """
         Construye el gráfico de línea con la evolución de pedidos por día.
 
@@ -317,22 +333,22 @@ class AnalyticsPage(ft.View):
         max_val = float(daily_count.max()) or 1.0
 
         points = [
-            ftc.LineChartDataPoint(x=i, y=float(daily_count.iloc[i]))
+            self._ftc.LineChartDataPoint(x=i, y=float(daily_count.iloc[i]))
             for i in range(len(daily_count))
         ]
 
         dates = list(daily_count.index)
         x_labels = [
-            ftc.ChartAxisLabel(
+            self._ftc.ChartAxisLabel(
                 value=i,
                 label=ft.Text(str(dates[i].strftime("%d/%m")), size=10),
             )
             for i in range(0, len(dates), max(1, len(dates) // 6))
         ]
 
-        chart = ftc.LineChart(
+        chart = self._ftc.LineChart(
             data_series=[
-                ftc.LineChartData(
+                self._ftc.LineChartData(
                     points=points,
                     color=ft.Colors.GREEN_500,
                     stroke_width=2,
@@ -343,16 +359,16 @@ class AnalyticsPage(ft.View):
             interactive=True,
             expand=True,
             height=220,
-            bottom_axis=ftc.ChartAxis(labels=x_labels, show_labels=True),
-            left_axis=ftc.ChartAxis(show_labels=True),
-            horizontal_grid_lines=ftc.ChartGridLines(
+            bottom_axis=self._ftc.ChartAxis(labels=x_labels, show_labels=True),
+            left_axis=self._ftc.ChartAxis(show_labels=True),
+            horizontal_grid_lines=self._ftc.ChartGridLines(
                 interval=max(1, max_val / 4), color=ft.Colors.GREY_200
             ),
         )
 
         self.charts_column.controls.append(self._card(ANALYTICS_CHART_DAILY, chart))
 
-    def _build_status_pie_chart(self, df: pd.DataFrame) -> None:
+    def _build_status_pie_chart(self, df) -> None:
         """
         Construye el gráfico circular de distribución por estado de pedido.
 
@@ -370,7 +386,7 @@ class AnalyticsPage(ft.View):
             return
 
         sections = [
-            ftc.PieChartSection(
+            self._ftc.PieChartSection(
                 value=float(count),
                 title=f"{label}\n{count}",
                 color=_COLORS[i % len(_COLORS)],
@@ -382,7 +398,7 @@ class AnalyticsPage(ft.View):
             for i, (label, count) in enumerate(status_counts.items())
         ]
 
-        chart = ftc.PieChart(
+        chart = self._ftc.PieChart(
             sections=sections,
             sections_space=2,
             center_space_radius=40,
@@ -465,3 +481,58 @@ class AnalyticsPage(ft.View):
         chart = ft.Column(controls=rows, spacing=14, expand=True)
 
         self.charts_column.controls.append(self._card(ANALYTICS_CHART_CATEGORIES, chart))
+
+
+def _build_android_analytics(page: ft.Page) -> None:
+    """Página de analíticas para Android — evita ft.View wrapper."""
+    import asyncio
+    from datetime import datetime, timedelta
+    from services.app_state import AppState
+    from services.woocommerce_service import WooCommerceService
+
+    state = AppState.from_page(page)
+    navigate = page.data.get("navigate") if page.data else None
+
+    status = ft.Text("Calculando analíticas...", color=ft.Colors.BLUE_600)
+
+    async def load_data():
+        try:
+            svc = WooCommerceService(state.credentials)
+            orders = await asyncio.to_thread(svc.get_orders, per_page=100)
+            now = datetime.now()
+            month_orders = [
+                o for o in orders
+                if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30
+            ]
+            total_revenue = sum(float(o.get("total", 0)) for o in month_orders)
+            n_orders = len(month_orders)
+            avg = total_revenue / n_orders if n_orders > 0 else 0
+
+            status.value = ""
+            page.add(ft.Text(f"Últimos 30 días", size=18, weight=ft.FontWeight.BOLD))
+            page.add(ft.Text(f"Ingresos totales: {total_revenue:.2f}€"))
+            page.add(ft.Text(f"Número de pedidos: {n_orders}"))
+            page.add(ft.Text(f"Ticket medio: {avg:.2f}€"))
+            page.add(ft.Divider())
+
+            # Por estado
+            from collections import Counter
+            statuses = Counter(o.get("status", "unknown") for o in month_orders)
+            page.add(ft.Text("Por estado:", size=16, weight=ft.FontWeight.BOLD))
+            for s, count in statuses.most_common():
+                page.add(ft.Text(f"  {s}: {count}"))
+            page.update()
+        except Exception as ex:
+            status.value = f"Error: {ex}"
+            page.update()
+
+    async def go_back(e):
+        if navigate:
+            await navigate("/dashboard")
+
+    page.add(ft.Text("Analíticas", size=28, weight=ft.FontWeight.BOLD))
+    page.add(ft.TextButton("← Dashboard", on_click=go_back))
+    page.add(ft.Divider())
+    page.add(status)
+
+    asyncio.create_task(load_data())

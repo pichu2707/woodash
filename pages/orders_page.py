@@ -653,3 +653,45 @@ class OrdersPage(ft.View):
             self._current_page += 1
             self._render_table(filtered)
             self.update()
+
+
+def _build_android_orders(page: ft.Page) -> None:
+    """Página de pedidos para Android — evita ft.View wrapper."""
+    import asyncio
+    from services.app_state import AppState
+    from services.woocommerce_service import WooCommerceService
+
+    state = AppState.from_page(page)
+    navigate = page.data.get("navigate") if page.data else None
+
+    status = ft.Text("Cargando pedidos...", color=ft.Colors.BLUE_600)
+    order_controls: list = []
+
+    async def load_data():
+        try:
+            svc = WooCommerceService(state.credentials)
+            orders = await asyncio.to_thread(svc.get_orders, per_page=20)
+            status.value = f"{len(orders)} pedidos recientes"
+            page.update()
+            for o in orders:
+                num = o.get("number", "?")
+                total = o.get("total", "0")
+                status_o = o.get("status", "")
+                date = o.get("date_created", "")[:10]
+                billing = o.get("billing", {})
+                name = f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip()
+                page.add(ft.Text(f"#{num} · {name} · {total}€ · {status_o} · {date}"))
+        except Exception as ex:
+            status.value = f"Error: {ex}"
+            page.update()
+
+    async def go_back(e):
+        if navigate:
+            await navigate("/dashboard")
+
+    page.add(ft.Text("Pedidos", size=28, weight=ft.FontWeight.BOLD))
+    page.add(ft.TextButton("← Dashboard", on_click=go_back))
+    page.add(ft.Divider())
+    page.add(status)
+
+    asyncio.create_task(load_data())

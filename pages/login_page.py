@@ -77,13 +77,8 @@ class LoginPage(ft.View):
             scroll=ft.ScrollMode.AUTO,
             controls=[
                 ft.Container(
-                    content=ft.Image(
-                        src="icon.png",
-                        width=90,
-                        height=90,
-                        fit=ft.BoxFit.CONTAIN,
-                    ),
-                    alignment=ft.alignment.center,
+                    content=ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD),
+                    alignment="center",
                     padding=ft.Padding(left=0, right=0, top=8, bottom=4),
                 ),
                 ft.Text(LOGIN_TITLE, size=24, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
@@ -99,6 +94,21 @@ class LoginPage(ft.View):
         if state.is_authenticated and state.credentials:
             self.url_field.value = state.credentials.url
             self.controls.append(self._build_share_section(state))
+
+    def get_controls(self, page: ft.Page) -> list:
+        """Retorna lista de controles para añadir directamente a page.add() en Android."""
+        controls = [
+            ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD),
+            ft.Text(LOGIN_TITLE, size=20),
+            self._build_quick_connect(),
+            self._build_divider(),
+            self._build_manual_form(page),
+        ]
+        state = AppState.from_page(page)
+        if state.is_authenticated and state.credentials:
+            self.url_field.value = state.credentials.url
+            controls.append(self._build_share_section(state))
+        return controls
 
     # ------------------------------------------------------------------
     # Sección 1 — Conexión rápida por link
@@ -389,3 +399,64 @@ class LoginPage(ft.View):
             notify_error(self._pg, str(exc))
         finally:
             self._set_loading(False)
+
+
+def _build_android_login(page: ft.Page) -> None:
+    """
+    Construye la UI de login directamente en la página para Android.
+    Evita usar ft.View como wrapper ya que bloquea page.add() en Android.
+    """
+    url_field = ft.TextField(label=LOGIN_FIELD_URL, hint_text="https://mi-tienda.com", expand=True)
+    key_field = ft.TextField(label=LOGIN_FIELD_KEY, expand=True)
+    secret_field = ft.TextField(label=LOGIN_FIELD_SECRET, expand=True, password=True, can_reveal_password=True)
+    status_text = ft.Text("", color=ft.Colors.RED_600)
+    progress = ft.ProgressRing(visible=False, width=24, height=24)
+    connect_btn = ft.ElevatedButton(LOGIN_BUTTON)
+
+    async def do_connect(e):
+        url = url_field.value.strip()
+        key = key_field.value.strip()
+        secret = secret_field.value.strip()
+        if not url or not key or not secret:
+            status_text.value = LOGIN_ERROR_EMPTY
+            status_text.color = ft.Colors.RED_600
+            page.update()
+            return
+        connect_btn.disabled = True
+        progress.visible = True
+        status_text.value = LOGIN_CONNECTING
+        status_text.color = ft.Colors.BLUE_600
+        page.update()
+        try:
+            creds = WooCredentials(url=url, consumer_key=key, consumer_secret=secret)
+            svc = WooCommerceService(creds)
+            svc.get_orders(per_page=1)  # Valida credenciales
+            state = AppState.from_page(page)
+            await state.authenticate(svc, page)
+            navigate = page.data.get("navigate") if page.data else None
+            if navigate:
+                await navigate("/dashboard")
+            else:
+                await page.push_route("/dashboard")
+        except Exception as ex:
+            status_text.value = f"{LOGIN_ERROR_CONNECTION}: {ex}"
+            status_text.color = ft.Colors.RED_600
+            connect_btn.disabled = False
+            progress.visible = False
+            page.update()
+
+    connect_btn.on_click = do_connect
+
+    # Pre-fill URL if available
+    state = AppState.from_page(page)
+    if state.is_authenticated and state.credentials:
+        url_field.value = state.credentials.url
+
+    page.add(ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD))
+    page.add(ft.Text(LOGIN_TITLE, size=18))
+    page.add(url_field)
+    page.add(key_field)
+    page.add(secret_field)
+    page.add(progress)
+    page.add(status_text)
+    page.add(connect_btn)

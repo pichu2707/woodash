@@ -67,8 +67,8 @@ Write-Host "Versión: $version" -ForegroundColor Cyan
 $commonArgs = @(
     "--project", "woodash",
     "--product", "WooDash",
-    "--org", "com.woodash",
-    "--bundle-id", "com.woodash.app",
+    "--org", "com.flet",
+    "--bundle-id", "com.flet.woodash",
     "--description", "Analítica WooCommerce en tiempo real",
     "--build-version", $version,
     "--splash-color", "#FFFFFF",
@@ -91,7 +91,9 @@ if ($aab) {
 
     $buildNumber = Read-Host "Build number para AAB (debe ser mayor que el anterior en Play Store)"
 
-    uv run flet build aab @commonArgs --build-number $buildNumber main.py
+    Push-Location $PSScriptRoot
+    uv run flet build aab @commonArgs --build-number $buildNumber --module-name main
+    Pop-Location
 
     if ($LASTEXITCODE -eq 0) {
         $aabPath = Join-Path $PSScriptRoot "build\aab\app-release.aab"
@@ -110,10 +112,14 @@ if ($apk) {
     Write-Host ""
     Write-Host "Construyendo APK (pruebas manuales)..." -ForegroundColor Green
 
-    uv run flet build apk @commonArgs --build-number 0 main.py
+    # Compilar .pyc antes del build para que flet los empaquete
+    Write-Host "Compilando .pyc..." -ForegroundColor Cyan
+    uv run python -m compileall -b main.py pages/ services/ i18n/
+
+    uv run flet build apk @commonArgs --build-number 0 --module-name main
 
     if ($LASTEXITCODE -eq 0) {
-        $apkPath = Join-Path $PSScriptRoot "build\apk\app-release.apk"
+        $apkPath = Join-Path $PSScriptRoot "build\apk\woodash.apk"
         Write-Host ""
         Write-Host "APK generado: $apkPath" -ForegroundColor Green
         Write-Host "Instálalo en el móvil con: adb install $apkPath" -ForegroundColor Yellow

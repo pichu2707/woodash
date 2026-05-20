@@ -581,3 +581,42 @@ class DataPage(ft.View):
 
         except Exception as exc:
             notify_error(self._pg, f"{DATA_EXPORT_CSV_ERROR}\n{exc}")
+
+
+def _build_android_data(page: ft.Page) -> None:
+    """Página de productos para Android — evita ft.View wrapper."""
+    import asyncio
+    from services.app_state import AppState
+    from services.woocommerce_service import WooCommerceService
+
+    state = AppState.from_page(page)
+    navigate = page.data.get("navigate") if page.data else None
+
+    status = ft.Text("Cargando productos...", color=ft.Colors.BLUE_600)
+
+    async def load_data():
+        try:
+            svc = WooCommerceService(state.credentials)
+            products = await asyncio.to_thread(svc.get_products, per_page=20)
+            status.value = f"{len(products)} productos"
+            page.update()
+            for p in products:
+                name = p.get("name", "Sin nombre")
+                price = p.get("price", "0")
+                stock = p.get("stock_quantity", "N/A")
+                sku = p.get("sku", "")
+                page.add(ft.Text(f"{name} · {price}€ · Stock: {stock}{' · ' + sku if sku else ''}"))
+        except Exception as ex:
+            status.value = f"Error: {ex}"
+            page.update()
+
+    async def go_back(e):
+        if navigate:
+            await navigate("/dashboard")
+
+    page.add(ft.Text("Productos", size=28, weight=ft.FontWeight.BOLD))
+    page.add(ft.TextButton("← Dashboard", on_click=go_back))
+    page.add(ft.Divider())
+    page.add(status)
+
+    asyncio.create_task(load_data())
