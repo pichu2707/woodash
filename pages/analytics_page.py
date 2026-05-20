@@ -489,7 +489,6 @@ def _build_android_analytics(page: ft.Page) -> None:
     from datetime import datetime
     from collections import Counter
     from services.app_state import AppState
-    from services.woocommerce_service import WooCommerceService
     from i18n.es import ANALYTICS_TITLE, DASHBOARD_CURRENCY
 
     state = AppState.from_page(page)
@@ -504,7 +503,7 @@ def _build_android_analytics(page: ft.Page) -> None:
 
     async def load_data():
         try:
-            svc = WooCommerceService(state.credentials)
+            svc = state.service
             orders = await asyncio.to_thread(svc.get_orders, per_page=100)
             now = datetime.now()
             month_orders = [o for o in orders
@@ -556,21 +555,54 @@ def _build_android_analytics(page: ft.Page) -> None:
                     val = daily_rev[day]
                     bar_groups.append(ftc.BarChartGroup(
                         x=i,
-                        bar_rods=[ftc.BarChartRod(
+                        rods=[ftc.BarChartRod(
                             from_y=0,
                             to_y=val,
                             color=ft.Colors.INDIGO_400,
                             width=20,
-                            border_radius=4,
+                            tooltip=ftc.BarChartRodTooltip(
+                                text=f"{val:.0f}€",
+                                text_style=ft.TextStyle(
+                                    color=ft.Colors.WHITE,
+                                    weight=ft.FontWeight.BOLD,
+                                    size=12,
+                                ),
+                            ),
                         )],
                     ))
+                # Etiquetas eje X: día/mes abreviado
+                bottom_labels = [
+                    ftc.ChartAxisLabel(
+                        value=i,
+                        label=ft.Text(
+                            datetime.strptime(day, "%Y-%m-%d").strftime("%d/%m"),
+                            size=10,
+                            color=ft.Colors.BLACK,
+                        ),
+                    )
+                    for i, day in enumerate(days_sorted)
+                ]
                 chart_container.controls = [
-                    ft.Text("Ingresos últimos 7 días (gráfico):", size=15, weight=ft.FontWeight.W_600),
+                    ft.Text("Ingresos últimos 7 días:", size=15, weight=ft.FontWeight.W_600),
                     ftc.BarChart(
-                        bar_groups=bar_groups,
+                        groups=bar_groups,
                         max_y=max_val * 1.2,
-                        height=200,
+                        height=220,
                         expand=True,
+                        bgcolor=ft.Colors.WHITE,
+                        border=ft.Border.all(1, ft.Colors.GREY_300),
+                        tooltip=ftc.BarChartTooltip(
+                            bgcolor=ft.Colors.INDIGO_700,
+                            border_radius=6,
+                        ),
+                        bottom_axis=ftc.ChartAxis(
+                            labels=bottom_labels,
+                            label_size=30,
+                        ),
+                        left_axis=ftc.ChartAxis(
+                            show_labels=True,
+                            label_size=45,
+                        ),
                     ),
                 ]
             except Exception as chart_ex:

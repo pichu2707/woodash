@@ -484,11 +484,26 @@ def _build_android_login(page: ft.Page) -> None:
     if state.is_authenticated and state.credentials:
         url_field.value = state.credentials.url
 
+    navigate = page.data.get("navigate") if page.data else None
+
+    async def do_demo(e):
+        AppState.activate_demo(page)
+        if navigate:
+            await navigate("/dashboard")
+
+    demo_btn = ft.TextButton(
+        "Explorar en modo demo →",
+        icon=ft.Icons.PLAY_CIRCLE_OUTLINE,
+        on_click=do_demo,
+        style=ft.ButtonStyle(color=ft.Colors.INDIGO_400),
+    )
+
     page.add(ft.Container(
         content=ft.Column(
             controls=[
                 ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
                 ft.Text(LOGIN_TITLE, size=18, text_align=ft.TextAlign.CENTER),
+                demo_btn,
                 ft.Divider(),
                 ft.Text(LOGIN_LINK_SECTION_TITLE, size=16, weight=ft.FontWeight.W_600),
                 ft.Text(LOGIN_LINK_SECTION_SUBTITLE, size=13, color=ft.Colors.GREY_600),

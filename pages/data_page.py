@@ -587,7 +587,6 @@ def _build_android_data(page: ft.Page) -> None:
     """Página de productos para Android — Container+Column fresh."""
     import asyncio
     from services.app_state import AppState
-    from services.woocommerce_service import WooCommerceService
     from i18n.es import DATA_TITLE, DATA_EMPTY, DATA_FILTER_PRICE_LABEL
 
     state = AppState.from_page(page)
@@ -640,7 +639,7 @@ def _build_android_data(page: ft.Page) -> None:
     async def load_data():
         nonlocal all_products
         try:
-            svc = WooCommerceService(state.credentials)
+            svc = state.service
             all_products = await asyncio.to_thread(svc.get_products, per_page=50)
             status_text.value = f"{len(all_products)} productos"
             render_products(all_products)

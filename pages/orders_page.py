@@ -659,7 +659,6 @@ def _build_android_orders(page: ft.Page) -> None:
     """Página de pedidos para Android — Container+Column fresh."""
     import asyncio
     from services.app_state import AppState
-    from services.woocommerce_service import WooCommerceService
     from i18n.es import (
         ORDERS_TITLE, ORDERS_STATUS_ALL, ORDERS_STATUS_COMPLETED,
         ORDERS_STATUS_PROCESSING, ORDERS_STATUS_PENDING, ORDERS_STATUS_CANCELLED,
@@ -714,7 +713,7 @@ def _build_android_orders(page: ft.Page) -> None:
     async def load_data():
         nonlocal all_orders
         try:
-            svc = WooCommerceService(state.credentials)
+            svc = state.service
             all_orders = await asyncio.to_thread(svc.get_orders, per_page=50)
             status_text.value = f"{len(all_orders)} pedidos"
             render_orders(all_orders)

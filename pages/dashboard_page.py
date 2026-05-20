@@ -490,7 +490,6 @@ def _build_android_dashboard(page: ft.Page) -> None:
     from datetime import datetime
     from collections import Counter
     from services.app_state import AppState
-    from services.woocommerce_service import WooCommerceService
     from i18n.es import (
         DASHBOARD_TITLE, DASHBOARD_LOADING, DASHBOARD_CURRENCY,
         DASHBOARD_KPI_TODAY, DASHBOARD_KPI_WEEK, DASHBOARD_KPI_MONTH,
@@ -500,6 +499,7 @@ def _build_android_dashboard(page: ft.Page) -> None:
 
     state = AppState.from_page(page)
     navigate = page.data.get("navigate") if page.data else None
+    is_demo = state.is_demo
 
     status = ft.Text(DASHBOARD_LOADING, color=ft.Colors.BLUE_600)
     kpi_today = ft.Text("", size=16)
@@ -511,7 +511,7 @@ def _build_android_dashboard(page: ft.Page) -> None:
 
     async def load_data():
         try:
-            svc = WooCommerceService(state.credentials)
+            svc = state.service
             orders = await asyncio.to_thread(svc.get_orders, per_page=100)
             now = datetime.now()
 
@@ -575,9 +575,17 @@ def _build_android_dashboard(page: ft.Page) -> None:
         if navigate:
             await navigate("/data")
 
+    demo_banner = ft.Container(
+        content=ft.Text("⚠️ MODO DEMO — datos ficticios", size=12, color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER),
+        bgcolor=ft.Colors.ORANGE_700,
+        padding=8,
+        visible=is_demo,
+    )
+
     page.add(ft.Container(
         content=ft.Column(
             controls=[
+                demo_banner,
                 ft.Text(DASHBOARD_TITLE, size=28, weight=ft.FontWeight.BOLD),
                 ft.TextButton("← Cerrar sesión", on_click=go_logout),
                 ft.Divider(),
