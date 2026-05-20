@@ -206,7 +206,27 @@
 
 ## Deuda técnica pendiente
 
-Sin deuda técnica conocida en este momento.
+### Android APK — UI básica (v0.6.x)
+
+Las páginas Android actuales son versiones simplificadas sin filtros ni gráficas.
+El motivo es una limitación de Flet 0.85.1 en Android APK:
+
+- `ft.Column` pasado directamente a `page.add()` **bloquea** el hilo
+- `page.add()` solo funciona desde el cuerpo directo de `main()`, no desde funciones anidadas
+- El sistema de routing con `ft.View` / `page.views` **no renderiza** en APK
+
+**Pendiente investigar**: si `ft.Container(content=ft.Column(...))` construido
+fresh en `main()` funciona, se podría refactorizar cada página para exponer sus
+controles completos (con filtros, tablas y gráficas) sin heredar de `ft.View`.
+
+**Páginas con funcionalidad reducida en APK**:
+| Página | Web/Desktop | APK Android |
+|--------|------------|-------------|
+| Login | Completo (link + formulario) | Solo formulario manual |
+| Dashboard | KPIs + Top5 + última venta | Solo KPIs de ventas |
+| Pedidos | Tabla con filtros por estado/fecha | Lista básica |
+| Analíticas | Gráficas bar/line/pie | Resumen numérico |
+| Productos | Filtros en cascada + paginación | Lista básica |
 
 ---
 
@@ -217,3 +237,6 @@ Sin deuda técnica conocida en este momento.
 - `SnackBar` debe ir en `page.overlay` con `open=True`, NO vía `page.show_dialog()` (renderiza como columna lateral en el viewer)
 - El build de APK requiere **Windows nativo** (no WSL): Flutter SDK + Android Studio + `uv run flet build apk`
 - Para Play Store usar `flet build aab` (Android App Bundle) en lugar de APK
+- Transport: TCP en Android (UDS bloqueado por SELinux). `main.dart` usa `tcp://127.0.0.1:PORT`
+- El build sin `-clean` reutiliza el caché de Flutter y preserva los cambios en `main.dart`
+- Con `-clean` se regeneran `main.dart` y `python.dart` desde la plantilla de Flet (se pierden cambios)
