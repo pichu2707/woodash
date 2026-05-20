@@ -595,6 +595,8 @@ def _build_android_analytics(page: ft.Page) -> None:
                 status_text,
                 summary_col,
                 ft.Divider(),
+                chart_container,
+                ft.Divider(),
                 status_col,
                 ft.Divider(),
                 daily_col,
