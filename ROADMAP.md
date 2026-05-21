@@ -1,7 +1,7 @@
 # ROADMAP — WooDash
 
 > **Hoja de ruta técnica del proyecto**  
-> Última actualización: 2026-05-17 (Fase 4 completa)  
+> Última actualización: 2026-05-21 (añadidas Fases 3.9b y 3.13)  
 > Estado: En desarrollo activo
 
 ---
@@ -123,6 +123,35 @@
 
 ---
 
+### FASE 3.9b — Integración con Google Analytics 4 *(alta complejidad)*
+
+> Objetivo: Conectar con una propiedad GA4 via OAuth 2.0 para enriquecer
+> el análisis con datos de tráfico y comportamiento de la tienda
+
+- [ ] **3.9b.1** Crear proyecto en Google Cloud Console y credenciales OAuth
+  - Tipo: "Aplicación para Android" + "Aplicación web" (para web/desktop)
+  - Añadir `com.woodash.app` como package name autorizado
+  - Scope requerido: `analytics.readonly`
+- [ ] **3.9b.2** Pantalla de conexión GA4 en ajustes
+  - Botón "Conectar con Google" abre el flujo OAuth
+  - En web/desktop: servidor local temporal captura el callback
+  - En Android APK: custom URL scheme via intent filter en `AndroidManifest.xml`
+    *(requiere modificación del build nativo de Flutter — fuera del viewer)*
+- [ ] **3.9b.3** Persistencia del token de acceso y refresh token
+  - Guardar en `shared_preferences` cifrado
+  - Renovación automática del access token al expirar (1h)
+- [ ] **3.9b.4** Selector de propiedad GA4
+  - Lista las propiedades accesibles con la cuenta autenticada
+  - Persistir la propiedad seleccionada por tienda activa
+- [ ] **3.9b.5** Vista `/analytics-ga4` — métricas de tráfico
+  - Sesiones, usuarios activos, tasa de rebote por rango de fechas
+  - Fuentes de tráfico (orgánico, directo, social, referral)
+- [ ] **3.9b.6** Vista combinada WooCommerce + GA4
+  - Correlacionar ingresos (WooCommerce) con sesiones (GA4) en el mismo eje temporal
+  - Objetivo: detectar si el tráfico convierte bien o hay fuga
+
+---
+
 ### FASE 3.10 — Multicuenta *(media complejidad)*
 
 > Objetivo: Gestionar varias tiendas WooCommerce desde una sola app
@@ -173,6 +202,33 @@
 - [ ] **3.12.4** Alertas inteligentes
   - Detecta caídas de ventas, stock bajo, pedidos pendientes acumulados
   - Notificación en el dashboard con recomendación de acción
+
+---
+
+### FASE 3.13 — Comparativas temporales (YoY / MoM / PoP) *(media complejidad)*
+
+> Objetivo: Contextualizar cada métrica mostrando su evolución respecto
+> al mismo período anterior, para detectar tendencias de un vistazo
+
+- [ ] **3.13.1** Servicio de comparación de períodos
+  - Dado un rango activo, calcular automáticamente el rango equivalente anterior
+  - YoY (Year over Year): mismo período del año pasado
+  - MoM (Month over Month): mismo período del mes pasado
+  - PoP (Period over Period): período inmediatamente anterior de igual duración
+- [ ] **3.13.2** Selector de modo de comparación en AnalyticsPage
+  - Segmented button o toggle: Sin comparación / MoM / YoY / PoP
+  - Persiste la preferencia del usuario en `shared_preferences`
+- [ ] **3.13.3** Indicadores de variación en los KPIs del Dashboard
+  - Badge con flecha y porcentaje junto a cada KPI (ej. ↑ +12% vs mes anterior)
+  - Verde si sube, rojo si baja, gris si sin cambio
+  - Aplica a: ventas del día, semana, mes y facturación por estado
+- [ ] **3.13.4** Gráficos comparativos en AnalyticsPage
+  - Ingresos por día: dos series superpuestas (período actual vs anterior)
+  - Pedidos por día: ídem con LineChart de dos líneas
+  - Estados de pedidos: PieChart o barras apiladas con delta porcentual
+- [ ] **3.13.5** Vista de resumen comparativo
+  - Tabla compacta: métrica | período actual | período anterior | variación %
+  - Exportable a CSV junto con los datos existentes
 
 ---
 
@@ -273,13 +329,19 @@ fresh en `main()` funciona, se podría refactorizar cada página para exponer su
 controles completos (con filtros, tablas y gráficas) sin heredar de `ft.View`.
 
 **Páginas con funcionalidad reducida en APK**:
-| Página | Web/Desktop | APK Android |
-|--------|------------|-------------|
-| Login | Completo (link + formulario) | Solo formulario manual |
-| Dashboard | KPIs + Top5 + última venta | Solo KPIs de ventas |
-| Pedidos | Tabla con filtros por estado/fecha | Lista básica |
-| Analíticas | Gráficas bar/line/pie | Resumen numérico |
-| Productos | Filtros en cascada + paginación | Lista básica |
+| Página | Web/Desktop | APK Android | Pendiente |
+|--------|------------|-------------|-----------|
+| Login | Completo (link + formulario) | Solo formulario manual | — |
+| Dashboard | KPIs + Top5 + última venta + estado visual con colores + barras de progreso | KPIs + Top5 + última venta (texto plano, sin diseño visual) | Tarjetas con colores por estado, barras de progreso en Top5 *(Fase 3.4)* |
+| Pedidos | Tabla con filtros por estado/fecha | Lista básica | — |
+| Analíticas | Gráficas bar/line/pie | Resumen numérico | — |
+| Productos | Filtros en cascada (ID/padre/variación) + paginación + fechas | Búsqueda por nombre + filtro precio, sin cascada, sin paginación (50 items planos) | Filtros en cascada completos + paginación *(Fase 3.2)* |
+
+**Caché offline (Fase 3.5)**:
+`AppState.save_cache` / `load_cache` están implementados en `services/app_state.py` pero
+**no están conectados** a las páginas Android (`_build_android_dashboard`, `_build_android_data`).
+En el APK no hay modo offline — si no hay red, las páginas muestran error.
+Pendiente: integrar la caché en ambas páginas Android.
 
 ---
 
