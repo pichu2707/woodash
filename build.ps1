@@ -67,8 +67,8 @@ Write-Host "Versión: $version" -ForegroundColor Cyan
 $commonArgs = @(
     "--project", "woodash",
     "--product", "WooDash",
-    "--org", "com.flet",
-    "--bundle-id", "com.flet.woodash",
+    "--org", "com.woodash",
+    "--bundle-id", "com.woodash.app",
     "--description", "Analítica WooCommerce en tiempo real",
     "--build-version", $version,
     "--splash-color", "#FFFFFF",
@@ -119,10 +119,10 @@ if ($apk) {
     uv run flet build apk @commonArgs --build-number 0 --module-name main
 
     if ($LASTEXITCODE -eq 0) {
-        $apkPath = Join-Path $PSScriptRoot "build\apk\woodash.apk"
+        $apkPath = Join-Path $PSScriptRoot "build\apk\app-release.apk"
         Write-Host ""
         Write-Host "APK generado: $apkPath" -ForegroundColor Green
-        Write-Host "Instálalo en el móvil con: adb install $apkPath" -ForegroundColor Yellow
+        Write-Host "Instálalo en el móvil con: adb install `"$apkPath`"" -ForegroundColor Yellow
     } else {
         Write-Error "El build del APK falló con código $LASTEXITCODE"
     }
