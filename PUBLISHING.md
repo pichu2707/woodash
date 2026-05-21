@@ -100,6 +100,15 @@ Get-Content .env.signing | ForEach-Object {
 ```
 
 ### 4.2 Build del AAB para Play Store
+
+> Usa el script `build.ps1` que lee la versión automáticamente desde `pyproject.toml`:
+
+```powershell
+.\build.ps1 -aab
+```
+
+O manualmente con la versión actualizada:
+
 ```powershell
 uv run flet build aab `
   --project woodash `
@@ -107,8 +116,8 @@ uv run flet build aab `
   --org com.woodash `
   --bundle-id com.woodash.app `
   --description "Analítica WooCommerce en tiempo real" `
-  --build-version "0.4.0" `
-  --build-number 1 `
+  --build-version "0.8.0" `
+  --build-number 3 `
   --splash-color "#FFFFFF" `
   --android-signing-key-store $env:WOODASH_KEY_STORE_PATH `
   --android-signing-key-store-password $env:WOODASH_KEY_STORE_PASSWORD `
@@ -120,14 +129,21 @@ uv run flet build aab `
 El AAB queda en: `build\aab\app-release.aab`
 
 ### 4.3 Build del APK para pruebas manuales
+
+```powershell
+.\build.ps1
+```
+
+O manualmente:
+
 ```powershell
 uv run flet build apk `
   --project woodash `
   --product "WooDash" `
   --org com.woodash `
   --bundle-id com.woodash.app `
-  --build-version "0.4.0" `
-  --build-number 1 `
+  --build-version "0.8.0" `
+  --build-number 3 `
   --splash-color "#FFFFFF" `
   --android-signing-key-store $env:WOODASH_KEY_STORE_PATH `
   --android-signing-key-store-password $env:WOODASH_KEY_STORE_PASSWORD `
