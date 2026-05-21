@@ -1,7 +1,7 @@
 # ROADMAP — WooDash
 
 > **Hoja de ruta técnica del proyecto**  
-> Última actualización: 2026-05-21 (añadidas Fases 3.9b y 3.13)  
+> Última actualización: 2026-05-21 (paridad Android completa — routing unificado, bugs críticos resueltos)  
 > Estado: En desarrollo activo
 
 ---
@@ -117,6 +117,32 @@
 
 - [x] **3.8** Control de productos por estado de pedido.
   - Los productos se podrá ver cuales y cuantos están por cada estado de pedido
+
+---
+
+### FASE 3.x — Paridad Android y corrección de bugs críticos ✅
+
+> Completado: 2026-05-21
+
+- [x] **3.x.1** Routing unificado — sistema único `build_content()` para web y Android APK
+  - Eliminado el doble sistema de routing (`ft.View` + funciones `_build_android_*`)
+  - Todas las páginas exponen `build_content(page)` que devuelve un `ft.Container` fresh
+  - `main.py` usa ese método en ambas plataformas — mismo código, mismo diseño
+- [x] **3.x.2** Bug crítico — `parse_connection_link` devolvía `ParsedLink` en lugar de `WooCredentials`
+  - Login por link en Android fallaba en runtime con `AttributeError: 'ParsedLink' has no attribute 'url'`
+- [x] **3.x.3** Bug crítico — caché offline nunca se guardaba ni cargaba
+  - `save_cache`/`load_cache` son `async` pero se llamaban sin `await` desde métodos síncronos
+  - Movida la lógica de caché a la capa async de cada página (`_deferred_load`)
+- [x] **3.x.4** Bug crítico — sesión no se restauraba al arrancar la app
+  - `restore_from_preferences` existía en `AppState` pero nunca se llamaba en `main.py`
+  - El usuario tenía que hacer login cada vez que abría la app
+- [x] **3.x.5** Paridad de UI Android — todas las páginas con funcionalidad completa
+  - Dashboard: KPIs con colores, resumen por estado, Top 5 con barras de progreso
+  - Productos: filtros en cascada (ID exacto / padre / variación), paginación, exportar CSV
+  - Analíticas: BarChart, LineChart, PieChart y barras horizontales por categoría
+  - Pedidos: KPIs por estado, gráficos de ingresos y productos, filtros y tabla paginada
+
+---
 
 - [ ] **3.9** Conexión con prestashop a través de API.
   - Dar la posibilidad de conexión con prestashop vía API y ver los gráficos de estas tiendas online
@@ -315,33 +341,26 @@
 
 ## Deuda técnica pendiente
 
-### Android APK — UI básica (v0.6.x)
+### Android APK — Paridad completa con web ✅ (v0.8.x)
 
-Las páginas Android actuales son versiones simplificadas sin filtros ni gráficas.
-El motivo es una limitación de Flet 0.85.1 en Android APK:
+La deuda técnica de UI Android ha sido resuelta completamente (2026-05-21).
 
-- `ft.Column` pasado directamente a `page.add()` **bloquea** el hilo
-- `page.add()` solo funciona desde el cuerpo directo de `main()`, no desde funciones anidadas
-- El sistema de routing con `ft.View` / `page.views` **no renderiza** en APK
+**Solución implementada**: sistema de routing unificado con `build_content(page)`.
+Cada página hereda de `ft.View` pero expone un método `build_content()` que devuelve
+un `ft.Container` fresh. `main.py` usa ese método en ambas plataformas — sin código duplicado.
 
-**Pendiente investigar**: si `ft.Container(content=ft.Column(...))` construido
-fresh en `main()` funciona, se podría refactorizar cada página para exponer sus
-controles completos (con filtros, tablas y gráficas) sin heredar de `ft.View`.
+**Estado actual de las páginas**:
+| Página | Web/Desktop | APK Android |
+|--------|------------|-------------|
+| Login | Completo (link + formulario + compartir) | Idéntico |
+| Dashboard | KPIs + colores + barras de progreso + Top5 | Idéntico |
+| Pedidos | KPIs + gráficos + filtros + tabla paginada | Idéntico |
+| Analíticas | BarChart + LineChart + PieChart + categorías | Idéntico |
+| Productos | Filtros en cascada + paginación + CSV | Idéntico |
 
-**Páginas con funcionalidad reducida en APK**:
-| Página | Web/Desktop | APK Android | Pendiente |
-|--------|------------|-------------|-----------|
-| Login | Completo (link + formulario) | Solo formulario manual | — |
-| Dashboard | KPIs + Top5 + última venta + estado visual con colores + barras de progreso | KPIs + Top5 + última venta (texto plano, sin diseño visual) | Tarjetas con colores por estado, barras de progreso en Top5 *(Fase 3.4)* |
-| Pedidos | Tabla con filtros por estado/fecha | Lista básica | — |
-| Analíticas | Gráficas bar/line/pie | Resumen numérico | — |
-| Productos | Filtros en cascada (ID/padre/variación) + paginación + fechas | Búsqueda por nombre + filtro precio, sin cascada, sin paginación (50 items planos) | Filtros en cascada completos + paginación *(Fase 3.2)* |
-
-**Caché offline (Fase 3.5)**:
-`AppState.save_cache` / `load_cache` están implementados en `services/app_state.py` pero
-**no están conectados** a las páginas Android (`_build_android_dashboard`, `_build_android_data`).
-En el APK no hay modo offline — si no hay red, las páginas muestran error.
-Pendiente: integrar la caché en ambas páginas Android.
+**Caché offline**: integrada correctamente en `DashboardPage._deferred_load` y
+`DataPage._deferred_load_parents`. Se guarda tras cada carga exitosa y se usa
+automáticamente cuando no hay red.
 
 ---
 
