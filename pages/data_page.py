@@ -132,6 +132,31 @@ class DataPage(ft.View):
         self._service = self._state.service
         asyncio.create_task(self._deferred_load_parents())  # noqa: RUF006
 
+    def build_content(self, page: ft.Page) -> ft.Container:
+        """
+        Devuelve un ``ft.Container`` fresh con la página de datos completa.
+
+        Usado por ``main.py`` para renderizar tanto en Android APK como en
+        web/desktop con un único sistema de routing.
+
+        Args:
+            page: Instancia global de ``ft.Page``.
+
+        Returns:
+            ``ft.Container`` con scroll, filtros en cascada y paginación.
+        """
+        fresh = DataPage(page, file_picker=self._file_picker)
+        return ft.Container(
+            content=ft.Column(
+                controls=fresh.controls,
+                scroll=ft.ScrollMode.AUTO,
+                spacing=12,
+                expand=True,
+            ),
+            padding=20,
+            expand=True,
+        )
+
     # ------------------------------------------------------------------
     # Construcción de UI
     # ------------------------------------------------------------------
@@ -301,9 +326,18 @@ class DataPage(ft.View):
         if not self._service:
             return
         try:
-            self._all_products = await asyncio.to_thread(
-                self._service.get_products, per_page=100
-            )
+            try:
+                self._all_products = await asyncio.to_thread(
+                    self._service.get_products, per_page=100
+                )
+                # Guardar en caché para uso offline
+                await self._state.save_cache(self._pg, "cache_products", self._all_products)
+            except Exception:
+                # Sin red — intentar caché
+                self._all_products = await self._state.load_cache(self._pg, "cache_products")
+                if not self._all_products:
+                    raise
+
             parents = [p for p in self._all_products if p.get("parent") == 0]
             self.parent_filter.options = [
                 ft.dropdown.Option(key="todos", text=DATA_FILTER_PARENT_ALL),

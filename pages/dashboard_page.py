@@ -102,6 +102,31 @@ class DashboardPage(ft.View):
         self._service = AppState.from_page(page).service
         asyncio.create_task(self._deferred_load())  # noqa: RUF006
 
+    def build_content(self, page: ft.Page) -> ft.Container:
+        """
+        Devuelve un ``ft.Container`` fresh con el dashboard completo.
+
+        Usado por ``main.py`` para renderizar tanto en Android APK como en
+        web/desktop con un único sistema de routing.
+
+        Args:
+            page: Instancia global de ``ft.Page``.
+
+        Returns:
+            ``ft.Container`` con scroll y todos los controles del dashboard.
+        """
+        fresh = DashboardPage(page)
+        return ft.Container(
+            content=ft.Column(
+                controls=fresh.controls,
+                scroll=ft.ScrollMode.AUTO,
+                spacing=16,
+                expand=True,
+            ),
+            padding=20,
+            expand=True,
+        )
+
     # ------------------------------------------------------------------
     # Construcción de UI
     # ------------------------------------------------------------------
@@ -183,14 +208,22 @@ class DashboardPage(ft.View):
             month_start = today.replace(day=1)
             start_30 = today - timedelta(days=29)
 
-            # Una sola llamada mensual en thread separado — filtramos en cliente
-            orders_month = await asyncio.to_thread(
-                self._service.get_orders,
-                date_from=month_start,
-                date_to=today,
-                status="any",
-                per_page=100,
-            )
+            try:
+                # Una sola llamada mensual en thread separado — filtramos en cliente
+                orders_month = await asyncio.to_thread(
+                    self._service.get_orders,
+                    date_from=month_start,
+                    date_to=today,
+                    status="any",
+                    per_page=100,
+                )
+                # Guardar en caché para uso offline
+                await AppState.save_cache(self._pg, "cache_orders", orders_month)
+            except Exception:
+                # Sin red — intentar caché
+                orders_month = await AppState.load_cache(self._pg, "cache_orders")
+                if not orders_month:
+                    raise
 
             orders_today = [
                 o for o in orders_month if o.get("date_created", "").startswith(str(today))
@@ -201,13 +234,16 @@ class DashboardPage(ft.View):
 
             # Pedidos de los últimos 30 días para top 5
             if month_start > start_30:
-                orders_30d = await asyncio.to_thread(
-                    self._service.get_orders,
-                    date_from=start_30,
-                    date_to=today,
-                    status="any",
-                    per_page=100,
-                )
+                try:
+                    orders_30d = await asyncio.to_thread(
+                        self._service.get_orders,
+                        date_from=start_30,
+                        date_to=today,
+                        status="any",
+                        per_page=100,
+                    )
+                except Exception:
+                    orders_30d = orders_month
             else:
                 orders_30d = orders_month
 

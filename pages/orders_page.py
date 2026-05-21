@@ -138,6 +138,31 @@ class OrdersPage(ft.View):
         self._service = AppState.from_page(page).service
         asyncio.create_task(self._deferred_load())  # noqa: RUF006
 
+    def build_content(self, page: ft.Page) -> ft.Container:
+        """
+        Devuelve un ``ft.Container`` fresh con la página de pedidos completa.
+
+        Incluye KPIs por estado, filtros, gráficos de ingresos y productos,
+        y tabla paginada. Funciona en Android APK y web.
+
+        Args:
+            page: Instancia global de ``ft.Page``.
+
+        Returns:
+            ``ft.Container`` con scroll y todos los controles de pedidos.
+        """
+        fresh = OrdersPage(page)
+        return ft.Container(
+            content=ft.Column(
+                controls=fresh.controls,
+                scroll=ft.ScrollMode.AUTO,
+                spacing=16,
+                expand=True,
+            ),
+            padding=20,
+            expand=True,
+        )
+
     # ------------------------------------------------------------------
     # Construcción de UI base
     # ------------------------------------------------------------------

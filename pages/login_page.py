@@ -95,20 +95,31 @@ class LoginPage(ft.View):
             self.url_field.value = state.credentials.url
             self.controls.append(self._build_share_section(state))
 
-    def get_controls(self, page: ft.Page) -> list:
-        """Retorna lista de controles para añadir directamente a page.add() en Android."""
-        controls = [
-            ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD),
-            ft.Text(LOGIN_TITLE, size=20),
-            self._build_quick_connect(),
-            self._build_divider(),
-            self._build_manual_form(page),
-        ]
-        state = AppState.from_page(page)
-        if state.is_authenticated and state.credentials:
-            self.url_field.value = state.credentials.url
-            controls.append(self._build_share_section(state))
-        return controls
+    def build_content(self, page: ft.Page) -> ft.Container:
+        """
+        Devuelve un ``ft.Container`` fresh con todos los controles del login.
+
+        Usado por ``main.py`` para renderizar tanto en Android APK como en
+        web/desktop con un único sistema de routing.
+
+        Args:
+            page: Instancia global de ``ft.Page``.
+
+        Returns:
+            ``ft.Container`` con scroll y todos los controles construidos fresh.
+        """
+        # Construir instancia fresh para obtener controles sin parent
+        fresh = LoginPage(page)
+        return ft.Container(
+            content=ft.Column(
+                controls=fresh.controls,
+                scroll=ft.ScrollMode.AUTO,
+                spacing=12,
+                expand=True,
+            ),
+            padding=20,
+            expand=True,
+        )
 
     # ------------------------------------------------------------------
     # Sección 1 — Conexión rápida por link
@@ -466,7 +477,8 @@ def _build_android_login(page: ft.Page) -> None:
             page.update()
             return
         try:
-            creds = parse_connection_link(raw)
+            result = parse_connection_link(raw)
+            creds = result.credentials
             url_field.value = creds.url
             key_field.value = creds.consumer_key
             secret_field.value = creds.consumer_secret
