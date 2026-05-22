@@ -204,6 +204,75 @@ DASHBOARD_VS_LAST_WEEK = "vs semana anterior"
 DASHBOARD_VS_LAST_MONTH = "vs mes anterior"
 
 # =============================================================================
+# HelpPage  (/help)
+# =============================================================================
+
+HELP_TITLE = "Ayuda"
+HELP_SUBTITLE = "Guía rápida de WooDash"
+
+# Sección Dashboard
+HELP_SECTION_DASHBOARD = "Dashboard"
+HELP_SECTION_DASHBOARD_BODY = (
+    "Muestra un resumen de las ventas de tu tienda en tres períodos: "
+    "hoy, esta semana y este mes.\n\n"
+    "Cada tarjeta incluye el importe total, el número de pedidos y una "
+    "comparativa con el período anterior (↑ sube, ↓ baja).\n\n"
+    "También verás un resumen de pedidos por estado, la última venta "
+    "recibida y el Top 5 de productos más vendidos."
+)
+
+# Sección Productos
+HELP_SECTION_PRODUCTS = "Productos"
+HELP_SECTION_PRODUCTS_BODY = (
+    "Muestra el catálogo completo de productos de tu tienda.\n\n"
+    "Puedes filtrar por rango de fechas, rango de precio, producto padre "
+    "y variación. Los filtros funcionan en cascada: al seleccionar un "
+    "producto padre se cargan sus variaciones automáticamente.\n\n"
+    "Usa 'Exportar CSV' para descargar los productos visibles en ese momento."
+)
+
+# Sección Pedidos
+HELP_SECTION_ORDERS = "Pedidos"
+HELP_SECTION_ORDERS_BODY = (
+    "Muestra todos los pedidos agrupados por estado.\n\n"
+    "Estados más comunes:\n"
+    "• Completado — el pedido se ha entregado y pagado\n"
+    "• En proceso — pago recibido, preparando envío\n"
+    "• Pendiente — esperando confirmación de pago\n"
+    "• En espera — en espera de acción manual\n"
+    "• Devuelto — el cliente ha solicitado devolución\n"
+    "• Cancelado — cancelado por el cliente o la tienda\n\n"
+    "Puedes filtrar por estado y por producto para ver qué se vende más "
+    "en cada situación."
+)
+
+# Sección Analíticas
+HELP_SECTION_ANALYTICS = "Analíticas"
+HELP_SECTION_ANALYTICS_BODY = (
+    "Muestra cuatro gráficos con los datos de los últimos 30 días:\n\n"
+    "• Ingresos por día — barras con el importe facturado cada día\n"
+    "• Pedidos por día — evolución del número de pedidos\n"
+    "• Pedidos por estado — distribución en gráfico circular\n"
+    "• Unidades vendidas por categoría — qué categorías venden más"
+)
+
+# Sección Conexión
+HELP_SECTION_CONNECTION = "Conexión con WooCommerce"
+HELP_SECTION_CONNECTION_BODY = (
+    "Para conectar WooDash necesitas tres datos de tu tienda:\n\n"
+    "1. URL de la tienda — la dirección web, "
+    "por ejemplo: https://mitienda.com\n\n"
+    "2. Consumer Key y Consumer Secret — se generan en WordPress:\n"
+    "   WooCommerce → Ajustes → Avanzado → API REST → Añadir clave\n"
+    "   Permisos recomendados: Solo lectura\n\n"
+    "Si tienes el QR de WooCommerce, escanéalo con la cámara del móvil, "
+    "copia el texto al portapapeles y pégalo en el campo QR de la pantalla "
+    "de conexión."
+)
+
+HELP_TOOLTIP = "Ayuda y guía de uso"
+
+# =============================================================================
 # Errores genéricos
 # =============================================================================
 

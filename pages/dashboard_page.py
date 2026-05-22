@@ -44,6 +44,10 @@ from i18n.es import (
     DASHBOARD_TOOLTIP_DATA,
     DASHBOARD_TOOLTIP_ORDERS,
     DASHBOARD_TOOLTIP_STATUS_CARD,
+    DASHBOARD_VS_LAST_MONTH,
+    DASHBOARD_VS_LAST_WEEK,
+    DASHBOARD_VS_YESTERDAY,
+    HELP_TOOLTIP,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -132,6 +136,13 @@ class DashboardPage:
                                 tooltip=DASHBOARD_TOOLTIP_ANALYTICS,
                                 on_click=lambda _: asyncio.create_task(
                                     page.push_route("/analytics")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.HELP_OUTLINE,
+                                tooltip=HELP_TOOLTIP,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/help")
                                 ),
                             ),
                         ],

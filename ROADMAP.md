@@ -167,7 +167,7 @@
 - [x] **3.14.2** Subtítulos descriptivos en cada página
   - Texto corto debajo del título de cada vista explicando qué muestra
   - Ejemplos: "Resumen de tus ventas de hoy, esta semana y este mes"
-- [ ] **3.14.3** Pantalla de ayuda (`/help`)
+- [x] **3.14.3** Pantalla de ayuda (`/help`)
   - Página accesible desde el Dashboard con icono de interrogación
   - Explica cada sección con capturas o iconos + texto
 - [ ] **3.14.4** Tour guiado al primer arranque
