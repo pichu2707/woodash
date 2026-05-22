@@ -151,7 +151,7 @@ class OrdersPage:
                             ft.IconButton(
                                 icon=ft.Icons.MENU,
                                 tooltip=DRAWER_TOOLTIP_OPEN,
-                                on_click=lambda _: page.open(page.drawer),
+                                on_click=lambda _: (setattr(page.drawer, 'open', True), page.update()),
                             ),
                         ],
                         spacing=0,

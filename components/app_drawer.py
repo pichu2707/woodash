@@ -20,7 +20,8 @@ Uso
     page.update()
 
 Para abrir el drawer desde un botón:
-    page.open(page.drawer)
+    page.drawer.open = True
+    page.update()
 """
 
 from __future__ import annotations
@@ -172,7 +173,8 @@ class AppDrawer:
         icon_color = ft.Colors.BLUE_700 if is_active else ft.Colors.GREY_600
 
         async def _navigate(_: ft.ControlEvent) -> None:
-            self._page.close(self._page.drawer)
+            self._page.drawer.open = False
+            self._page.update()
             await self._page.push_route(route)
 
         return ft.Container(
