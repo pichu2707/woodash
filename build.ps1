@@ -116,14 +116,41 @@ if ($apk) {
     Write-Host "Compilando .pyc..." -ForegroundColor Cyan
     uv run python -m compileall -b main.py pages/ services/ i18n/
 
-    uv run flet build apk @commonArgs --build-number 0 --module-name main
+    # --source-packages certifi: fuerza la inclusión de certifi en el bundle Android.
+    # certifi es dependencia transitiva de requests (via woocommerce) y serious_python
+    # no la detecta automáticamente sin un import directo visible en el código raíz.
+    uv run flet build apk @commonArgs --build-number 0 --module-name main --source-packages certifi
 
-    if ($LASTEXITCODE -eq 0) {
-        $apkPath = Join-Path $PSScriptRoot "build\apk\app-release.apk"
-        Write-Host ""
-        Write-Host "APK generado: $apkPath" -ForegroundColor Green
-        Write-Host "Instálalo en el móvil con: adb install `"$apkPath`"" -ForegroundColor Yellow
+    # Parchear main.dart para usar TCP en Android (SELinux bloquea UDS)
+    $mainDart = Join-Path $PSScriptRoot "build\flutter\lib\main.dart"
+    if (Test-Path $mainDart) {
+        Write-Host "Parcheando main.dart para TCP en Android..." -ForegroundColor Cyan
+        uv run python patch_main_dart.py $mainDart
+
+        if ($LASTEXITCODE -eq 0) {
+            # Reconstruir APK con el main.dart parcheado (TCP para Android)
+            # Solo se pasan las variables de signing — los site-packages ya
+            # están empaquetados por flet build apk en el paso anterior.
+            $env:FLET_ANDROID_SIGNING_KEY_STORE = $env:WOODASH_KEY_STORE_PATH
+            $env:FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD = $env:WOODASH_KEY_STORE_PASSWORD
+            $env:FLET_ANDROID_SIGNING_KEY_PASSWORD = $env:WOODASH_KEY_PASSWORD
+            $env:FLET_ANDROID_SIGNING_KEY_ALIAS = $env:WOODASH_KEY_ALIAS
+            Push-Location (Join-Path $PSScriptRoot "build\flutter")
+            flutter build apk --release
+            Pop-Location
+
+            if ($LASTEXITCODE -eq 0) {
+                $apkPath = Join-Path $PSScriptRoot "build\flutter\build\app\outputs\flutter-apk\app-release.apk"
+                Write-Host ""
+                Write-Host "APK generado: $apkPath" -ForegroundColor Green
+                Write-Host "Instálalo en el móvil con: adb install `"$apkPath`"" -ForegroundColor Yellow
+            } else {
+                Write-Error "La reconstruccion Flutter del APK fallo con codigo $LASTEXITCODE"
+            }
+        } else {
+            Write-Error "No se pudo parchear main.dart"
+        }
     } else {
-        Write-Error "El build del APK falló con código $LASTEXITCODE"
+        Write-Error "No se encontro build/flutter/lib/main.dart - el build de flet fallo"
     }
 }

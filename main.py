@@ -29,6 +29,14 @@ En modo demo la app salta directamente al dashboard sin pedir credenciales.
 import sys
 import os
 
+# Importación explícita de certifi para que flet build lo incluya en el bundle Android.
+# certifi es dependencia transitiva de requests (via woocommerce) — sin este import
+# serious_python no lo detecta y el APK falla con ModuleNotFoundError: certifi.
+try:
+    import certifi  # noqa: F401
+except ImportError:
+    pass
+
 # Detectar si estamos en Android (serious_python embebido)
 _IS_ANDROID = hasattr(sys, 'getandroidapilevel') or os.environ.get('ANDROID_ROOT') is not None
 
