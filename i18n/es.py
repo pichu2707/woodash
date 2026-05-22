@@ -56,7 +56,7 @@ LOGIN_TOOLTIP_CONNECT_MANUAL = "Conectar con las credenciales introducidas manua
 # =============================================================================
 
 DATA_TITLE = "Datos de Productos"
-DATA_SUBTITLE = "Consulta y filtra el catálogo de productos de tu tienda"
+DATA_SUBTITLE = "Consulta y filtra el catálogo de tu tienda"
 DATA_FILTER_DATE_LABEL = "Fechas:"
 DATA_FILTER_DATE_FROM = "Desde"
 DATA_FILTER_DATE_TO = "Hasta"
@@ -88,7 +88,7 @@ DATA_TOOLTIP_EXPORT_CSV = "Exportar productos visibles a CSV"
 # =============================================================================
 
 ANALYTICS_TITLE = "Análisis de Ventas"
-ANALYTICS_SUBTITLE = "Gráficos de ingresos, pedidos y productos de los últimos 30 días"
+ANALYTICS_SUBTITLE = "Ingresos, pedidos y productos — últimos 30 días"
 ANALYTICS_TOOLTIP_DATA = "Ver tabla de productos"
 ANALYTICS_TOOLTIP_ORDERS = "Ver pedidos agrupados por estado"
 ANALYTICS_TOOLTIP_DASHBOARD = "Volver al dashboard"
@@ -156,7 +156,7 @@ LOGIN_URL_INVALID = "La URL debe empezar por https:// o http://"
 # =============================================================================
 
 ORDERS_TITLE = "Pedidos por Estado"
-ORDERS_SUBTITLE = "Analiza y filtra todos los pedidos de tu tienda agrupados por estado"
+ORDERS_SUBTITLE = "Pedidos de tu tienda agrupados por estado"
 ORDERS_TOOLTIP_DASHBOARD = "Volver al dashboard"
 ORDERS_TOOLTIP_DATA = "Ver tabla de productos"
 ORDERS_TOOLTIP_ANALYTICS = "Ver gráficos y análisis de ventas"

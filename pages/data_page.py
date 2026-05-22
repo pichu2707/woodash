@@ -122,7 +122,7 @@ class DataPage:
                     spacing=12,
                     expand=True,
                 ),
-                padding=20,
+                padding=ft.Padding(left=20, top=20, right=8, bottom=20),
                 expand=True,
             )
         )
@@ -141,6 +141,7 @@ class DataPage:
                             ft.Text(DATA_SUBTITLE, size=12, color=ft.Colors.GREY_500),
                         ],
                         spacing=2,
+                        expand=True,
                     ),
                     self._menu.build(),
                 ],
