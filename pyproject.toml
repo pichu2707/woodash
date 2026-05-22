@@ -10,7 +10,18 @@ dependencies = [
     "pandas>=2.0.0",
     "python-dotenv>=1.2.2",
     "flet-charts>=0.85.1",
+    "certifi>=2024.2.2",
 ]
+
+# =============================================================================
+# Flet build configuration
+# =============================================================================
+# minSdkVersion 26 — workaround para bug de Flet 0.85.x con certifi en Android.
+# Con minSdk 24 (default), serious_python no incluye certifi en el bundle APK
+# aunque esté en las dependencias. SDK 26 = Android 8.0 (Oreo), cubre >95% dispositivos.
+# Bug report: https://github.com/flet-dev/flet/issues/6437
+[tool.flet.android]
+min_sdk_version = 26
 
 [dependency-groups]
 dev = [
