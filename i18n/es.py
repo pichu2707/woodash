@@ -273,6 +273,24 @@ HELP_SECTION_CONNECTION_BODY = (
 HELP_TOOLTIP = "Ayuda y guía de uso"
 
 # =============================================================================
+# AppDrawer — menú lateral de navegación
+# =============================================================================
+
+DRAWER_SECTION_NAV = "Navegación"
+DRAWER_SECTION_TOOLS = "Herramientas"
+DRAWER_SECTION_SUPPORT = "Soporte"
+
+DRAWER_ITEM_DASHBOARD = "Dashboard"
+DRAWER_ITEM_ANALYTICS = "Analíticas"
+DRAWER_ITEM_PRODUCTS = "Productos"
+DRAWER_ITEM_ORDERS = "Pedidos"
+DRAWER_ITEM_GEMINI = "Gemini AI"
+DRAWER_ITEM_GEMINI_SOON = "Próximamente"
+DRAWER_ITEM_HELP = "Ayuda"
+
+DRAWER_TOOLTIP_OPEN = "Menú de navegación"
+
+# =============================================================================
 # Errores genéricos
 # =============================================================================
 

@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 
 import flet as ft
 
+from components.app_drawer import AppDrawer
 from i18n.es import (
     ORDERS_CHART_BY_STATUS,
     ORDERS_CHART_PRODUCTS_BY_STATUS,
@@ -50,10 +51,9 @@ from i18n.es import (
     ORDERS_SUBTITLE,
     ORDERS_TITLE,
     ORDERS_TOOLTIP_ANALYTICS,
-    ORDERS_TOOLTIP_DASHBOARD,
-    ORDERS_TOOLTIP_DATA,
     ORDERS_TOOLTIP_NEXT_PAGE,
     ORDERS_TOOLTIP_PREV_PAGE,
+    DRAWER_TOOLTIP_OPEN,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -114,6 +114,9 @@ class OrdersPage:
 
         self._service = AppState.from_page(page).service
 
+        page.drawer = AppDrawer(page, active_route="/orders").build()
+        page.update()
+
         page.controls.clear()
         page.add(
             ft.Container(
@@ -146,25 +149,9 @@ class OrdersPage:
                     ft.Row(
                         controls=[
                             ft.IconButton(
-                                icon=ft.Icons.DASHBOARD,
-                                tooltip=ORDERS_TOOLTIP_DASHBOARD,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/dashboard")
-                                ),
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.TABLE_CHART,
-                                tooltip=ORDERS_TOOLTIP_DATA,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/data")
-                                ),
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.ANALYTICS,
-                                tooltip=ORDERS_TOOLTIP_ANALYTICS,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/analytics")
-                                ),
+                                icon=ft.Icons.MENU,
+                                tooltip=DRAWER_TOOLTIP_OPEN,
+                                on_click=lambda _: page.open(page.drawer),
                             ),
                         ],
                         spacing=0,

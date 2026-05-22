@@ -30,6 +30,8 @@ from datetime import datetime, timedelta
 
 import flet as ft
 
+from components.app_drawer import AppDrawer
+
 from i18n.es import (
     ANALYTICS_CHART_CATEGORIES,
     ANALYTICS_CHART_DAILY,
@@ -37,9 +39,7 @@ from i18n.es import (
     ANALYTICS_CHART_TYPES,
     ANALYTICS_SUBTITLE,
     ANALYTICS_TITLE,
-    ANALYTICS_TOOLTIP_DASHBOARD,
-    ANALYTICS_TOOLTIP_DATA,
-    ANALYTICS_TOOLTIP_ORDERS,
+    DRAWER_TOOLTIP_OPEN,
     ERROR_NO_CONNECTION,
 )
 from services.app_state import AppState
@@ -85,6 +85,9 @@ class AnalyticsPage:
 
         self._service = AppState.from_page(page).service
 
+        page.drawer = AppDrawer(page, active_route="/analytics").build()
+        page.update()
+
         page.controls.clear()
         page.add(
             ft.Container(
@@ -117,25 +120,9 @@ class AnalyticsPage:
                     ft.Row(
                         controls=[
                             ft.IconButton(
-                                icon=ft.Icons.TABLE_CHART,
-                                tooltip=ANALYTICS_TOOLTIP_DATA,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/data")
-                                ),
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.RECEIPT_LONG,
-                                tooltip=ANALYTICS_TOOLTIP_ORDERS,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/orders")
-                                ),
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.DASHBOARD,
-                                tooltip=ANALYTICS_TOOLTIP_DASHBOARD,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/dashboard")
-                                ),
+                                icon=ft.Icons.MENU,
+                                tooltip=DRAWER_TOOLTIP_OPEN,
+                                on_click=lambda _: page.open(page.drawer),
                             ),
                         ],
                         spacing=0,

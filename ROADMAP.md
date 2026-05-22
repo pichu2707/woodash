@@ -1,7 +1,7 @@
 # ROADMAP — WooDash
 
 > **Hoja de ruta técnica del proyecto**  
-> Última actualización: 2026-05-22 (QR WooCommerce en login — 3.11.3 y 3.11.4 completados)  
+> Última actualización: 2026-05-23 (Drawer de navegación global — cabeceras simplificadas)  
 > Estado: En desarrollo activo
 
 ---

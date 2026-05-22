@@ -24,6 +24,8 @@ from pathlib import Path
 
 import flet as ft
 
+from components.app_drawer import AppDrawer
+
 from i18n.es import (
     DATA_EMPTY,
     DATA_EXPORT_CSV_BUTTON,
@@ -49,14 +51,12 @@ from i18n.es import (
     DATA_TABLE_COL_TYPE,
     DATA_SUBTITLE,
     DATA_TITLE,
-    DATA_TOOLTIP_ANALYTICS,
-    DATA_TOOLTIP_DASHBOARD,
     DATA_TOOLTIP_DATE_FROM,
     DATA_TOOLTIP_DATE_TO,
     DATA_TOOLTIP_EXPORT_CSV,
     DATA_TOOLTIP_NEXT_PAGE,
-    DATA_TOOLTIP_ORDERS,
     DATA_TOOLTIP_PREV_PAGE,
+    DRAWER_TOOLTIP_OPEN,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, notify_success, require_auth
@@ -112,6 +112,9 @@ class DataPage:
         self._state = AppState.from_page(page)
         self._service = self._state.service
 
+        page.drawer = AppDrawer(page, active_route="/data").build()
+        page.update()
+
         page.controls.clear()
         page.add(
             ft.Container(
@@ -141,32 +144,10 @@ class DataPage:
                         ],
                         spacing=2,
                     ),
-                    ft.Row(
-                        controls=[
-                            ft.IconButton(
-                                icon=ft.Icons.RECEIPT_LONG,
-                                tooltip=DATA_TOOLTIP_ORDERS,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/orders")
-                                ),
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.ANALYTICS,
-                                tooltip=DATA_TOOLTIP_ANALYTICS,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/analytics")
-                                ),
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.DASHBOARD,
-                                tooltip=DATA_TOOLTIP_DASHBOARD,
-                                on_click=lambda _: asyncio.create_task(
-                                    page.push_route("/dashboard")
-                                ),
-                            ),
-                        ],
-                        spacing=0,
-                        tight=True,
+                    ft.IconButton(
+                        icon=ft.Icons.MENU,
+                        tooltip=DRAWER_TOOLTIP_OPEN,
+                        on_click=lambda _: page.open(page.drawer),
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,

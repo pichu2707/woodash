@@ -14,6 +14,7 @@ import asyncio
 
 import flet as ft
 
+from components.app_drawer import AppDrawer
 from i18n.es import (
     HELP_SECTION_ANALYTICS,
     HELP_SECTION_ANALYTICS_BODY,
@@ -25,6 +26,7 @@ from i18n.es import (
     HELP_SECTION_ORDERS_BODY,
     HELP_SECTION_PRODUCTS,
     HELP_SECTION_PRODUCTS_BODY,
+    DRAWER_TOOLTIP_OPEN,
     HELP_SUBTITLE,
     HELP_TITLE,
 )
@@ -56,6 +58,9 @@ class HelpPage:
         """
         self._pg = page
 
+        page.drawer = AppDrawer(page, active_route="/help").build()
+        page.update()
+
         page.controls.clear()
         page.add(
             ft.Container(
@@ -86,11 +91,9 @@ class HelpPage:
                         expand=True,
                     ),
                     ft.IconButton(
-                        icon=ft.Icons.ARROW_BACK,
-                        tooltip="Volver al dashboard",
-                        on_click=lambda _: asyncio.create_task(
-                            page.push_route("/dashboard")
-                        ),
+                        icon=ft.Icons.MENU,
+                        tooltip=DRAWER_TOOLTIP_OPEN,
+                        on_click=lambda _: page.open(page.drawer),
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
