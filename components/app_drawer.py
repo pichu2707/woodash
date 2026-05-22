@@ -135,14 +135,11 @@ class AppMenu:
         ))
         items.append(self._menu_item(ft.Icons.HELP_OUTLINE, DRAWER_ITEM_HELP, "/help", False))
 
-        return ft.Container(
-            content=ft.PopupMenuButton(
-                icon=ft.Icons.MORE_VERT,
-                icon_color=ft.Colors.GREY_800,
-                tooltip=DRAWER_TOOLTIP_OPEN,
-                items=items,
-            ),
-            margin=ft.Margin(left=0, top=0, right=16, bottom=0),
+        return ft.PopupMenuButton(
+            icon=ft.Icons.MORE_VERT,
+            icon_color=ft.Colors.GREY_800,
+            tooltip=DRAWER_TOOLTIP_OPEN,
+            items=items,
         )
 
     def _menu_item(
