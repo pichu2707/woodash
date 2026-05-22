@@ -85,7 +85,8 @@ class AnalyticsPage:
 
         self._service = AppState.from_page(page).service
 
-        page.drawer = AppDrawer(page, active_route="/analytics").build()
+        self._drawer = AppDrawer(page, active_route="/analytics")
+        page.drawer = self._drawer.build()
         page.update()
 
         page.controls.clear()
@@ -122,7 +123,7 @@ class AnalyticsPage:
                             ft.IconButton(
                                 icon=ft.Icons.MENU,
                                 tooltip=DRAWER_TOOLTIP_OPEN,
-                                on_click=lambda _: (setattr(page.drawer, 'open', True), page.update()),
+                                on_click=self._drawer.open,
                             ),
                         ],
                         spacing=0,

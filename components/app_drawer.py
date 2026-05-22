@@ -65,6 +65,13 @@ class AppDrawer:
     def __init__(self, page: ft.Page, active_route: str = "") -> None:
         self._page = page
         self._active = active_route
+        self._drawer: ft.NavigationDrawer | None = None
+
+    def open(self, _: ft.ControlEvent | None = None) -> None:
+        """Abre el drawer."""
+        if self._drawer:
+            self._drawer.open = True
+            self._page.update()
 
     def build(self) -> ft.NavigationDrawer:
         """
@@ -73,9 +80,10 @@ class AppDrawer:
         Returns:
             ``ft.NavigationDrawer`` con todos los controles.
         """
-        return ft.NavigationDrawer(
+        self._drawer = ft.NavigationDrawer(
             controls=self._build_controls(),
         )
+        return self._drawer
 
     def _build_controls(self) -> list:
         """Construye la lista de controles del drawer."""
@@ -173,7 +181,8 @@ class AppDrawer:
         icon_color = ft.Colors.BLUE_700 if is_active else ft.Colors.GREY_600
 
         async def _navigate(_: ft.ControlEvent) -> None:
-            self._page.drawer.open = False
+            if self._drawer:
+                self._drawer.open = False
             self._page.update()
             await self._page.push_route(route)
 

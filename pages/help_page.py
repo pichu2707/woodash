@@ -58,7 +58,8 @@ class HelpPage:
         """
         self._pg = page
 
-        page.drawer = AppDrawer(page, active_route="/help").build()
+        self._drawer = AppDrawer(page, active_route="/help")
+        page.drawer = self._drawer.build()
         page.update()
 
         page.controls.clear()
@@ -93,7 +94,7 @@ class HelpPage:
                     ft.IconButton(
                         icon=ft.Icons.MENU,
                         tooltip=DRAWER_TOOLTIP_OPEN,
-                        on_click=lambda _: (setattr(page.drawer, 'open', True), page.update()),
+                        on_click=self._drawer.open,
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
