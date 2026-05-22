@@ -75,7 +75,10 @@ class AppDrawer:
 
     def build(self) -> ft.NavigationDrawer:
         """
-        Construye y devuelve el ``ft.NavigationDrawer`` listo para asignar.
+        Construye, registra en ``page`` y devuelve el ``ft.NavigationDrawer``.
+
+        En Flet 0.85.x el drawer debe estar en el árbol de controles
+        (``page.drawer`` + ``page.add(drawer)``) para que ``open=True`` funcione.
 
         Returns:
             ``ft.NavigationDrawer`` con todos los controles.
@@ -83,6 +86,8 @@ class AppDrawer:
         self._drawer = ft.NavigationDrawer(
             controls=self._build_controls(),
         )
+        self._page.drawer = self._drawer
+        self._page.update()
         return self._drawer
 
     def _build_controls(self) -> list:

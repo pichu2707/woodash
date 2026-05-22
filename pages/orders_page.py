@@ -115,8 +115,7 @@ class OrdersPage:
         self._service = AppState.from_page(page).service
 
         self._drawer = AppDrawer(page, active_route="/orders")
-        page.drawer = self._drawer.build()
-        page.update()
+        self._drawer.build()
 
         page.controls.clear()
         page.add(

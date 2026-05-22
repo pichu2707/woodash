@@ -59,8 +59,7 @@ class HelpPage:
         self._pg = page
 
         self._drawer = AppDrawer(page, active_route="/help")
-        page.drawer = self._drawer.build()
-        page.update()
+        self._drawer.build()
 
         page.controls.clear()
         page.add(

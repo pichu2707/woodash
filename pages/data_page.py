@@ -113,8 +113,7 @@ class DataPage:
         self._service = self._state.service
 
         self._drawer = AppDrawer(page, active_route="/data")
-        page.drawer = self._drawer.build()
-        page.update()
+        self._drawer.build()
 
         page.controls.clear()
         page.add(
