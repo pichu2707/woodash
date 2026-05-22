@@ -1,6 +1,6 @@
 [project]
 name = "woodash"
-version = "0.9.0"
+version = "0.8.2"
 description = "App móvil de analítica en tiempo real para tiendas WooCommerce"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -16,10 +16,8 @@ dependencies = [
 # =============================================================================
 # Flet build configuration
 # =============================================================================
-# minSdkVersion 26 — workaround para bug de Flet 0.85.x con certifi en Android.
-# Con minSdk 24 (default), serious_python no incluye certifi en el bundle APK
-# aunque esté en las dependencias. SDK 26 = Android 8.0 (Oreo), cubre >95% dispositivos.
-# Bug report: https://github.com/flet-dev/flet/issues/6437
+# minSdkVersion 26 — Android 8.0 (Oreo). Mínimo requerido por wakelock_plus
+# en la versión de Flutter incluida con Flet 0.85.1.
 [tool.flet.android]
 min_sdk_version = 26
 
@@ -54,7 +52,7 @@ dev = [
 # =============================================================================
 [tool.commitizen]
 name = "cz_conventional_commits"
-version = "0.9.0"
+version = "0.8.2"
 version_provider = "pep621"
 version_files = [
     "pyproject.toml:version",

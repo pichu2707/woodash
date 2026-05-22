@@ -40,6 +40,8 @@ from i18n.es import (
     LOGIN_QR_SECTION_TITLE,
     LOGIN_SUCCESS,
     LOGIN_TITLE,
+    LOGIN_TOOLTIP_CONNECT_MANUAL,
+    LOGIN_TOOLTIP_CONNECT_QR,
     LOGIN_URL_INVALID,
 )
 from services.app_state import AppState
@@ -139,6 +141,7 @@ class LoginPage:
         self._qr_btn = ft.ElevatedButton(
             LOGIN_QR_BUTTON,
             icon=ft.Icons.QR_CODE_SCANNER,
+            tooltip=LOGIN_TOOLTIP_CONNECT_QR,
             on_click=self._connect_from_qr,
             style=ft.ButtonStyle(
                 color={ft.ControlState.DEFAULT: "white"},
@@ -276,6 +279,7 @@ class LoginPage:
         self._connect_btn = ft.ElevatedButton(
             LOGIN_BUTTON,
             icon=ft.Icons.WIFI,
+            tooltip=LOGIN_TOOLTIP_CONNECT_MANUAL,
             on_click=self.connect_woo,
             style=ft.ButtonStyle(
                 color={ft.ControlState.DEFAULT: "white"},

@@ -41,9 +41,8 @@ from i18n.es import (
     DASHBOARD_TITLE,
     DASHBOARD_TOOLTIP_ANALYTICS,
     DASHBOARD_TOOLTIP_DATA,
-    DASHBOARD_VS_LAST_MONTH,
-    DASHBOARD_VS_LAST_WEEK,
-    DASHBOARD_VS_YESTERDAY,
+    DASHBOARD_TOOLTIP_ORDERS,
+    DASHBOARD_TOOLTIP_STATUS_CARD,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -116,7 +115,7 @@ class DashboardPage:
                             ),
                             ft.IconButton(
                                 icon=ft.Icons.RECEIPT_LONG,
-                                tooltip="Pedidos por estado",
+                                tooltip=DASHBOARD_TOOLTIP_ORDERS,
                                 on_click=lambda _: asyncio.create_task(
                                     page.push_route("/orders")
                                 ),
@@ -479,6 +478,7 @@ class DashboardPage:
                 self._pg.push_route("/orders")
             ),
             ink=True,
+            tooltip=DASHBOARD_TOOLTIP_STATUS_CARD,
         )
 
     def _build_last_sale(self, orders: list[dict]) -> ft.Container:

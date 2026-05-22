@@ -47,6 +47,8 @@ LOGIN_QR_ERROR_FORMAT = "El QR no tiene el formato correcto."
 LOGIN_QR_SUCCESS = "QR válido. Conectando…"
 
 LOGIN_DIVIDER_MANUAL = "o introduce las claves manualmente"
+LOGIN_TOOLTIP_CONNECT_QR = "Conectar usando las credenciales del QR de WooCommerce"
+LOGIN_TOOLTIP_CONNECT_MANUAL = "Conectar con las credenciales introducidas manualmente"
 
 # =============================================================================
 # DataPage  (/data)
@@ -70,14 +72,23 @@ DATA_TABLE_COL_NAME = "Producto"
 DATA_TABLE_COL_TYPE = "Tipo"
 DATA_TABLE_COL_PRICE = "Precio"
 DATA_TABLE_COL_DATE = "Fecha"
-DATA_TOOLTIP_ANALYTICS = "Ver Análisis"
+DATA_TOOLTIP_ANALYTICS = "Ver gráficos y análisis de ventas"
+DATA_TOOLTIP_ORDERS = "Ver pedidos agrupados por estado"
+DATA_TOOLTIP_DASHBOARD = "Volver al dashboard"
+DATA_TOOLTIP_DATE_FROM = "Filtrar desde esta fecha"
+DATA_TOOLTIP_DATE_TO = "Filtrar hasta esta fecha"
+DATA_TOOLTIP_PREV_PAGE = "Página anterior"
+DATA_TOOLTIP_NEXT_PAGE = "Página siguiente"
+DATA_TOOLTIP_EXPORT_CSV = "Exportar productos visibles a CSV"
 
 # =============================================================================
 # AnalyticsPage  (/analytics)
 # =============================================================================
 
 ANALYTICS_TITLE = "Análisis de Ventas"
-ANALYTICS_TOOLTIP_DATA = "Ver Datos"
+ANALYTICS_TOOLTIP_DATA = "Ver tabla de productos"
+ANALYTICS_TOOLTIP_ORDERS = "Ver pedidos agrupados por estado"
+ANALYTICS_TOOLTIP_DASHBOARD = "Volver al dashboard"
 ANALYTICS_CHART_PRICES = "Ingresos por día"
 ANALYTICS_CHART_TYPES = "Pedidos por estado"
 ANALYTICS_CHART_DAILY = "Pedidos por día"
@@ -104,8 +115,10 @@ DATE_PICKER_BUTTON = "Confirmar Rango"
 # =============================================================================
 
 DASHBOARD_TITLE = "Dashboard"
-DASHBOARD_TOOLTIP_DATA = "Ver Datos"
-DASHBOARD_TOOLTIP_ANALYTICS = "Ver Análisis"
+DASHBOARD_TOOLTIP_DATA = "Ver tabla de productos"
+DASHBOARD_TOOLTIP_ANALYTICS = "Ver gráficos y análisis de ventas"
+DASHBOARD_TOOLTIP_ORDERS = "Ver pedidos agrupados por estado"
+DASHBOARD_TOOLTIP_STATUS_CARD = "Ver detalle de pedidos por estado"
 DASHBOARD_KPI_TODAY = "Ventas hoy"
 DASHBOARD_KPI_WEEK = "Ventas esta semana"
 DASHBOARD_KPI_MONTH = "Ventas este mes"
@@ -139,9 +152,11 @@ LOGIN_URL_INVALID = "La URL debe empezar por https:// o http://"
 # =============================================================================
 
 ORDERS_TITLE = "Pedidos por Estado"
-ORDERS_TOOLTIP_DASHBOARD = "Dashboard"
-ORDERS_TOOLTIP_DATA = "Ver Productos"
-ORDERS_TOOLTIP_ANALYTICS = "Ver Análisis"
+ORDERS_TOOLTIP_DASHBOARD = "Volver al dashboard"
+ORDERS_TOOLTIP_DATA = "Ver tabla de productos"
+ORDERS_TOOLTIP_ANALYTICS = "Ver gráficos y análisis de ventas"
+ORDERS_TOOLTIP_PREV_PAGE = "Página anterior"
+ORDERS_TOOLTIP_NEXT_PAGE = "Página siguiente"
 
 # KPI estados
 ORDERS_STATUS_ALL = "Todos"

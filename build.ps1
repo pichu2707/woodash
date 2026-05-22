@@ -67,8 +67,8 @@ Write-Host "Version: $version" -ForegroundColor Cyan
 $commonArgs = @(
     "--project", "woodash",
     "--product", "WooDash",
-    "--org", "com.woodash",
-    "--bundle-id", "com.woodash.app",
+    "--org", "com.flet",
+    "--bundle-id", "com.flet.woodash",
     "--description", "Analitica WooCommerce en tiempo real",
     "--build-version", $version,
     "--splash-color", "#FFFFFF",

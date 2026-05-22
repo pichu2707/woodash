@@ -36,7 +36,9 @@ from i18n.es import (
     ANALYTICS_CHART_PRICES,
     ANALYTICS_CHART_TYPES,
     ANALYTICS_TITLE,
+    ANALYTICS_TOOLTIP_DASHBOARD,
     ANALYTICS_TOOLTIP_DATA,
+    ANALYTICS_TOOLTIP_ORDERS,
     ERROR_NO_CONNECTION,
 )
 from services.app_state import AppState
@@ -116,14 +118,14 @@ class AnalyticsPage:
                             ),
                             ft.IconButton(
                                 icon=ft.Icons.RECEIPT_LONG,
-                                tooltip="Pedidos por estado",
+                                tooltip=ANALYTICS_TOOLTIP_ORDERS,
                                 on_click=lambda _: asyncio.create_task(
                                     page.push_route("/orders")
                                 ),
                             ),
                             ft.IconButton(
                                 icon=ft.Icons.DASHBOARD,
-                                tooltip="Dashboard",
+                                tooltip=ANALYTICS_TOOLTIP_DASHBOARD,
                                 on_click=lambda _: asyncio.create_task(
                                     page.push_route("/dashboard")
                                 ),

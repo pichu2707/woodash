@@ -51,6 +51,8 @@ from i18n.es import (
     ORDERS_TOOLTIP_ANALYTICS,
     ORDERS_TOOLTIP_DASHBOARD,
     ORDERS_TOOLTIP_DATA,
+    ORDERS_TOOLTIP_NEXT_PAGE,
+    ORDERS_TOOLTIP_PREV_PAGE,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -531,6 +533,7 @@ class OrdersPage:
         self._btn_prev = ft.TextButton(
             "Anterior",
             icon=ft.Icons.ARROW_BACK_IOS,
+            tooltip=ORDERS_TOOLTIP_PREV_PAGE,
             on_click=self._prev_page,
             disabled=True,
         )
@@ -538,6 +541,7 @@ class OrdersPage:
         self._btn_next = ft.TextButton(
             "Siguiente",
             icon=ft.Icons.ARROW_FORWARD_IOS,
+            tooltip=ORDERS_TOOLTIP_NEXT_PAGE,
             on_click=self._next_page,
             disabled=True,
         )

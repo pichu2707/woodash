@@ -49,6 +49,13 @@ from i18n.es import (
     DATA_TABLE_COL_TYPE,
     DATA_TITLE,
     DATA_TOOLTIP_ANALYTICS,
+    DATA_TOOLTIP_DASHBOARD,
+    DATA_TOOLTIP_DATE_FROM,
+    DATA_TOOLTIP_DATE_TO,
+    DATA_TOOLTIP_EXPORT_CSV,
+    DATA_TOOLTIP_NEXT_PAGE,
+    DATA_TOOLTIP_ORDERS,
+    DATA_TOOLTIP_PREV_PAGE,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, notify_success, require_auth
@@ -131,7 +138,7 @@ class DataPage:
                         controls=[
                             ft.IconButton(
                                 icon=ft.Icons.RECEIPT_LONG,
-                                tooltip="Pedidos por estado",
+                                tooltip=DATA_TOOLTIP_ORDERS,
                                 on_click=lambda _: asyncio.create_task(
                                     page.push_route("/orders")
                                 ),
@@ -145,7 +152,7 @@ class DataPage:
                             ),
                             ft.IconButton(
                                 icon=ft.Icons.DASHBOARD,
-                                tooltip="Dashboard",
+                                tooltip=DATA_TOOLTIP_DASHBOARD,
                                 on_click=lambda _: asyncio.create_task(
                                     page.push_route("/dashboard")
                                 ),
@@ -234,10 +241,12 @@ class DataPage:
                             ft.Text(DATA_FILTER_DATE_LABEL),
                             ft.TextButton(
                                 DATA_FILTER_DATE_FROM,
+                                tooltip=DATA_TOOLTIP_DATE_FROM,
                                 on_click=lambda _: self._pg.show_dialog(self.date_from),
                             ),
                             ft.TextButton(
                                 DATA_FILTER_DATE_TO,
+                                tooltip=DATA_TOOLTIP_DATE_TO,
                                 on_click=lambda _: self._pg.show_dialog(self.date_to),
                             ),
                         ],
@@ -266,6 +275,7 @@ class DataPage:
         self._btn_prev = ft.TextButton(
             DATA_PAGINATION_PREV,
             icon=ft.Icons.ARROW_BACK_IOS,
+            tooltip=DATA_TOOLTIP_PREV_PAGE,
             on_click=self._prev_page,
             disabled=True,
         )
@@ -274,6 +284,7 @@ class DataPage:
             DATA_PAGINATION_NEXT,
             icon=ft.Icons.ARROW_FORWARD_IOS,
             icon_color=ft.Colors.PRIMARY,
+            tooltip=DATA_TOOLTIP_NEXT_PAGE,
             on_click=self._next_page,
             disabled=True,
         )
@@ -311,6 +322,7 @@ class DataPage:
                 ft.OutlinedButton(
                     DATA_EXPORT_CSV_BUTTON,
                     icon=ft.Icons.DOWNLOAD,
+                    tooltip=DATA_TOOLTIP_EXPORT_CSV,
                     on_click=self._export_csv,
                     visible=self._file_picker is not None,
                 )
