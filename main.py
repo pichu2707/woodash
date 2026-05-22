@@ -41,12 +41,46 @@ except ImportError:
 _IS_ANDROID = hasattr(sys, 'getandroidapilevel') or os.environ.get('ANDROID_ROOT') is not None
 
 import logging
+
 if _IS_ANDROID:
-    logging.basicConfig(
-        level=logging.DEBUG,
-        format='%(asctime)s [WOODASH] %(message)s',
-        handlers=[logging.StreamHandler(sys.stderr)]
-    )
+    # En serious_python, stderr no va a logcat con etiqueta propia.
+    # Usamos ctypes para llamar a __android_log_write y aparecer en logcat
+    # con etiqueta WOODASH. Leer con: adb logcat -s WOODASH
+    import ctypes
+
+    class _AndroidLogHandler(logging.Handler):
+        _PRIO = {
+            logging.DEBUG:    3,  # ANDROID_LOG_DEBUG
+            logging.INFO:     4,  # ANDROID_LOG_INFO
+            logging.WARNING:  5,  # ANDROID_LOG_WARN
+            logging.ERROR:    6,  # ANDROID_LOG_ERROR
+            logging.CRITICAL: 7,  # ANDROID_LOG_FATAL
+        }
+        def __init__(self):
+            super().__init__()
+            try:
+                self._lib = ctypes.cdll.LoadLibrary("liblog.so")
+                self._log_fn = self._lib.__android_log_write
+                self._log_fn.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p]
+                self._log_fn.restype = ctypes.c_int
+                self._ok = True
+            except Exception:
+                self._ok = False
+
+        def emit(self, record):
+            if not self._ok:
+                return
+            try:
+                prio = self._PRIO.get(record.levelno, 4)
+                msg = self.format(record).encode('utf-8', errors='replace')
+                self._log_fn(prio, b"WOODASH", msg)
+            except Exception:
+                pass
+
+    _handler = _AndroidLogHandler()
+    _handler.setFormatter(logging.Formatter('%(levelname)s %(name)s: %(message)s'))
+    logging.root.setLevel(logging.DEBUG)
+    logging.root.addHandler(_handler)
 else:
     logging.basicConfig(
         level=logging.DEBUG,
