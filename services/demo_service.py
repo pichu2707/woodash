@@ -255,9 +255,9 @@ class DemoService:
     )
 
     def __init__(self) -> None:
-        """Genera los datos ficticios al instanciar."""
+        """Genera los datos ficticios al instanciar. 62 días para cubrir mes actual + anterior."""
         self._products = _make_products(8)
-        self._orders = _make_orders(30)
+        self._orders = _make_orders(62)
 
     # ------------------------------------------------------------------
     # Productos

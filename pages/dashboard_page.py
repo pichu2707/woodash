@@ -20,9 +20,13 @@ Arquitectura:
 from __future__ import annotations
 
 import asyncio
+import logging
+import traceback
 from datetime import datetime, timedelta
 
 import flet as ft
+
+log = logging.getLogger("woodash")
 
 from i18n.es import (
     DASHBOARD_CURRENCY,
@@ -37,6 +41,9 @@ from i18n.es import (
     DASHBOARD_TITLE,
     DASHBOARD_TOOLTIP_ANALYTICS,
     DASHBOARD_TOOLTIP_DATA,
+    DASHBOARD_VS_LAST_MONTH,
+    DASHBOARD_VS_LAST_WEEK,
+    DASHBOARD_VS_YESTERDAY,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -158,16 +165,26 @@ class DashboardPage:
         return self._body
 
     def _kpi_card(
-        self, title: str, value: str, subtitle: str = "", color: str = ft.Colors.BLUE_600
+        self,
+        title: str,
+        value: str,
+        subtitle: str = "",
+        color: str = ft.Colors.BLUE_600,
+        prev_total: float | None = None,
+        curr_total: float | None = None,
+        vs_label: str = "",
     ) -> ft.Container:
         """
-        Construye una tarjeta de KPI.
+        Construye una tarjeta de KPI con comparativa opcional.
 
         Args:
             title: Etiqueta del KPI (ej. "Ventas hoy").
             value: Valor principal a mostrar en grande (ej. "1.234 €").
             subtitle: Texto secundario opcional (ej. "12 pedidos").
             color: Color del valor principal.
+            prev_total: Importe del período anterior (para calcular variación).
+            curr_total: Importe del período actual (para calcular variación).
+            vs_label: Etiqueta del período de comparación (ej. "vs ayer").
 
         Returns:
             ``ft.Container`` con estilo de tarjeta de KPI.
@@ -178,6 +195,26 @@ class DashboardPage:
         ]
         if subtitle:
             controls.append(ft.Text(subtitle, size=11, color=ft.Colors.GREY_500))
+
+        # Comparativa: solo si tenemos ambos valores
+        if prev_total is not None and curr_total is not None and vs_label:
+            if prev_total == 0:
+                if curr_total == 0:
+                    delta_text = f"— {vs_label}"
+                    delta_color = ft.Colors.GREY_400
+                else:
+                    delta_text = f"↑ nuevo {vs_label}"
+                    delta_color = ft.Colors.GREEN_600
+            else:
+                pct = ((curr_total - prev_total) / prev_total) * 100
+                arrow = "↑" if pct >= 0 else "↓"
+                sign = "+" if pct >= 0 else ""
+                delta_color = ft.Colors.GREEN_600 if pct >= 0 else ft.Colors.RED_500
+                delta_text = f"{arrow} {sign}{pct:.1f}% {vs_label}"
+
+            controls.append(
+                ft.Text(delta_text, size=11, color=delta_color, weight=ft.FontWeight.W_500)
+            )
 
         return ft.Container(
             content=ft.Column(controls=controls, spacing=4),
@@ -200,8 +237,9 @@ class DashboardPage:
         """
         Espera un ciclo de eventos y carga los datos sin bloquear la UI.
 
-        Las llamadas a la API se ejecutan en un thread separado con
-        ``asyncio.to_thread`` para no congelar el hilo principal de Flet.
+        Una sola llamada a la API cubre 2 meses completos (mes anterior +
+        mes actual) para poder calcular comparativas MoM, WoW y PoP sin
+        llamadas adicionales. Todo el filtrado por período se hace en cliente.
         """
         await asyncio.sleep(0)
         if not self._service:
@@ -209,52 +247,79 @@ class DashboardPage:
 
         try:
             today = datetime.now().date()
-            week_start = today - timedelta(days=6)
-            month_start = today.replace(day=1)
-            start_30 = today - timedelta(days=29)
+
+            # --- Períodos actuales ---
+            yesterday        = today - timedelta(days=1)
+            week_start       = today - timedelta(days=6)
+            month_start      = today.replace(day=1)
+
+            # --- Períodos anteriores (comparativa) ---
+            # Ayer → antes de ayer
+            prev_day_start   = yesterday - timedelta(days=1)
+            prev_day_end     = yesterday
+
+            # Semana anterior: los 7 días que preceden a esta semana
+            prev_week_end    = week_start - timedelta(days=1)
+            prev_week_start  = prev_week_end - timedelta(days=6)
+
+            # Mes anterior: del día 1 al último día del mes anterior
+            prev_month_end   = month_start - timedelta(days=1)
+            prev_month_start = prev_month_end.replace(day=1)
+
+            # Rango global de la llamada: desde el inicio del mes anterior
+            fetch_from = prev_month_start
 
             try:
-                # Una sola llamada mensual en thread separado — filtramos en cliente
-                orders_month = await asyncio.to_thread(
+                # Una sola llamada cubre todo el rango necesario
+                all_orders = await asyncio.to_thread(
                     self._service.get_orders,
-                    date_from=month_start,
+                    date_from=fetch_from,
                     date_to=today,
                     status="any",
                     per_page=100,
                 )
-                # Guardar en caché para uso offline
+                # Guardamos solo el mes actual en caché para uso offline
+                orders_month = [
+                    o for o in all_orders
+                    if o.get("date_created", "")[:10] >= str(month_start)
+                ]
                 await AppState.save_cache(self._pg, "cache_orders", orders_month)
             except Exception:
-                # Sin red — intentar caché
-                orders_month = await AppState.load_cache(self._pg, "cache_orders")
-                if not orders_month:
+                # Sin red — caché solo cubre el mes actual, sin comparativas
+                all_orders = await AppState.load_cache(self._pg, "cache_orders")
+                if not all_orders:
                     raise
 
-            orders_today = [
-                o for o in orders_month if o.get("date_created", "").startswith(str(today))
-            ]
-            orders_week = [
-                o for o in orders_month if o.get("date_created", "")[:10] >= str(week_start)
-            ]
+            def _filter(orders: list, date_from, date_to) -> list:
+                """Filtra pedidos por rango de fechas inclusive en cliente."""
+                f, t = str(date_from), str(date_to)
+                return [
+                    o for o in orders
+                    if f <= o.get("date_created", "")[:10] <= t
+                ]
 
-            # Pedidos de los últimos 30 días para top 5
-            if month_start > start_30:
-                try:
-                    orders_30d = await asyncio.to_thread(
-                        self._service.get_orders,
-                        date_from=start_30,
-                        date_to=today,
-                        status="any",
-                        per_page=100,
-                    )
-                except Exception:
-                    orders_30d = orders_month
-            else:
-                orders_30d = orders_month
+            # Períodos actuales
+            orders_today  = _filter(all_orders, today, today)
+            orders_week   = _filter(all_orders, week_start, today)
+            orders_month  = _filter(all_orders, month_start, today)
 
-            self._render_dashboard(orders_today, orders_week, orders_month, orders_30d)
+            # Períodos anteriores para comparativa
+            orders_yesterday   = _filter(all_orders, prev_day_start, prev_day_end)
+            orders_prev_week   = _filter(all_orders, prev_week_start, prev_week_end)
+            orders_prev_month  = _filter(all_orders, prev_month_start, prev_month_end)
+
+            # Top 5 usa el mes actual
+            orders_30d = orders_month
+
+            self._render_dashboard(
+                orders_today, orders_week, orders_month, orders_30d,
+                orders_yesterday, orders_prev_week, orders_prev_month,
+            )
 
         except Exception as exc:
+            tb = traceback.format_exc()
+            log.error(f"DashboardPage._deferred_load EXCEPTION: {type(exc).__name__}: {exc}")
+            log.error(f"TRACEBACK:\n{tb}")
             notify_error(self._pg, str(exc))
             self._body.controls = [ft.Text(str(exc), color=ft.Colors.RED_400)]
             self._pg.update()
@@ -273,6 +338,9 @@ class DashboardPage:
         week: list[dict],
         month: list[dict],
         last30: list[dict],
+        prev_day: list[dict] | None = None,
+        prev_week: list[dict] | None = None,
+        prev_month: list[dict] | None = None,
     ) -> None:
         """
         Construye y muestra todos los bloques del dashboard.
@@ -282,7 +350,17 @@ class DashboardPage:
             week: Pedidos de los últimos 7 días.
             month: Pedidos del mes actual.
             last30: Pedidos de los últimos 30 días (para Top 5).
+            prev_day: Pedidos de ayer (comparativa hoy).
+            prev_week: Pedidos de la semana anterior (comparativa semana).
+            prev_month: Pedidos del mes anterior (comparativa mes).
         """
+        total_today      = self._total(today)
+        total_week       = self._total(week)
+        total_month      = self._total(month)
+        total_prev_day   = self._total(prev_day)   if prev_day   is not None else None
+        total_prev_week  = self._total(prev_week)  if prev_week  is not None else None
+        total_prev_month = self._total(prev_month) if prev_month is not None else None
+
         self._body.controls = [
             # --- KPIs de ventas ---
             self._section_title("Resumen de ventas"),
@@ -290,21 +368,30 @@ class DashboardPage:
                 controls=[
                     self._kpi_card(
                         DASHBOARD_KPI_TODAY,
-                        self._fmt_currency(self._total(today)),
+                        self._fmt_currency(total_today),
                         f"{len(today)} pedidos",
                         ft.Colors.BLUE_600,
+                        prev_total=total_prev_day,
+                        curr_total=total_today,
+                        vs_label=DASHBOARD_VS_YESTERDAY,
                     ),
                     self._kpi_card(
                         DASHBOARD_KPI_WEEK,
-                        self._fmt_currency(self._total(week)),
+                        self._fmt_currency(total_week),
                         f"{len(week)} pedidos",
                         ft.Colors.GREEN_600,
+                        prev_total=total_prev_week,
+                        curr_total=total_week,
+                        vs_label=DASHBOARD_VS_LAST_WEEK,
                     ),
                     self._kpi_card(
                         DASHBOARD_KPI_MONTH,
-                        self._fmt_currency(self._total(month)),
+                        self._fmt_currency(total_month),
                         f"{len(month)} pedidos",
                         ft.Colors.ORANGE_700,
+                        prev_total=total_prev_month,
+                        curr_total=total_month,
+                        vs_label=DASHBOARD_VS_LAST_MONTH,
                     ),
                 ],
                 spacing=8,

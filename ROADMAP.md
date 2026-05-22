@@ -1,7 +1,7 @@
 # ROADMAP — WooDash
 
 > **Hoja de ruta técnica del proyecto**  
-> Última actualización: 2026-05-21 (paridad Android completa — routing unificado, bugs críticos resueltos)  
+> Última actualización: 2026-05-22 (comparativas PoP en Dashboard — 3.13.1 y 3.13.3 completados)  
 > Estado: En desarrollo activo
 
 ---
@@ -260,18 +260,17 @@
 > Objetivo: Contextualizar cada métrica mostrando su evolución respecto
 > al mismo período anterior, para detectar tendencias de un vistazo
 
-- [ ] **3.13.1** Servicio de comparación de períodos
+- [x] **3.13.1** Servicio de comparación de períodos
   - Dado un rango activo, calcular automáticamente el rango equivalente anterior
-  - YoY (Year over Year): mismo período del año pasado
-  - MoM (Month over Month): mismo período del mes pasado
-  - PoP (Period over Period): período inmediatamente anterior de igual duración
+  - PoP hoy vs ayer, semana vs semana anterior, mes vs mes anterior
+  - Una sola llamada API (desde mes anterior hasta hoy) — todo el filtrado en cliente
 - [ ] **3.13.2** Selector de modo de comparación en AnalyticsPage
   - Segmented button o toggle: Sin comparación / MoM / YoY / PoP
   - Persiste la preferencia del usuario en `shared_preferences`
-- [ ] **3.13.3** Indicadores de variación en los KPIs del Dashboard
+- [x] **3.13.3** Indicadores de variación en los KPIs del Dashboard
   - Badge con flecha y porcentaje junto a cada KPI (ej. ↑ +12% vs mes anterior)
-  - Verde si sube, rojo si baja, gris si sin cambio
-  - Aplica a: ventas del día, semana, mes y facturación por estado
+  - Verde si sube, rojo si baja, gris si sin cambio o ambos a 0
+  - Aplica a: ventas del día (vs ayer), semana (vs semana anterior), mes (vs mes anterior)
 - [ ] **3.13.4** Gráficos comparativos en AnalyticsPage
   - Ingresos por día: dos series superpuestas (período actual vs anterior)
   - Pedidos por día: ídem con LineChart de dos líneas

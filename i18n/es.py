@@ -183,6 +183,11 @@ ORDERS_TABLE_COL_PRODUCTS = "Productos"
 # Dashboard bloque estados
 DASHBOARD_ORDERS_BY_STATUS = "Resumen por estado"
 
+# Comparativas de períodos
+DASHBOARD_VS_YESTERDAY = "vs ayer"
+DASHBOARD_VS_LAST_WEEK = "vs semana anterior"
+DASHBOARD_VS_LAST_MONTH = "vs mes anterior"
+
 # =============================================================================
 # Errores genéricos
 # =============================================================================
