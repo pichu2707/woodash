@@ -155,6 +155,26 @@
 - [ ] **3.11** Creación de expliación de errores más entendibles.
   - Cuando sale un error el usuario no sabe que marca ese error por tener palabras o nombres tan técnicos, hay que facilitar la comprensión al usuario.
 
+---
+
+### FASE 3.14 — UX de ayuda y onboarding _(baja-media complejidad)_
+
+> Objetivo: Que cualquier usuario sin conocimientos técnicos entienda qué ve y qué hace cada parte de la app
+
+- [ ] **3.14.1** Tooltips en todos los iconos y botones
+  - Cada `IconButton` y botón de acción tendrá un `tooltip` descriptivo
+  - Aplica a: Dashboard, Analytics, Pedidos, Productos, Login
+- [ ] **3.14.2** Subtítulos descriptivos en cada página
+  - Texto corto debajo del título de cada vista explicando qué muestra
+  - Ejemplos: "Resumen de tus ventas de hoy, esta semana y este mes"
+- [ ] **3.14.3** Pantalla de ayuda (`/help`)
+  - Página accesible desde el Dashboard con icono de interrogación
+  - Explica cada sección con capturas o iconos + texto
+- [ ] **3.14.4** Tour guiado al primer arranque
+  - Primera vez que se instala la app, muestra un overlay paso a paso
+  - Señala cada sección principal con descripción breve
+  - "No volver a mostrar" guardado en `shared_preferences`
+
 ### FASE 3.9b — Integración con Google Analytics 4 _(alta complejidad)_
 
 > Objetivo: Conectar con una propiedad GA4 via OAuth 2.0 para enriquecer

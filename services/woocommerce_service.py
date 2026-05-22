@@ -17,11 +17,21 @@ solo llama a métodos de negocio y recibe datos o excepciones.
 
 from __future__ import annotations
 
+import logging
+import os
+import sys
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
 from woocommerce import API
+
+log = logging.getLogger("woodash")
+
+# En Android, Basic Auth puede perderse en redirects.
+# query_string_auth=True envía consumer_key/secret como query params,
+# más resiliente en entornos móviles con proxies o redirects.
+_IS_ANDROID = hasattr(sys, "getandroidapilevel") or os.environ.get("ANDROID_ROOT") is not None
 
 
 # ---------------------------------------------------------------------------
@@ -144,11 +154,15 @@ class WooCommerceService:
             credentials: Credenciales de la tienda WooCommerce.
         """
         self.credentials = credentials
+        log.info(f"WooCommerceService.__init__ is_android={_IS_ANDROID}")
         self._api = API(
             url=credentials.url,
             consumer_key=credentials.consumer_key,
             consumer_secret=credentials.consumer_secret,
             version=self._API_VERSION,
+            # En Android usamos query_string_auth para evitar que Basic Auth
+            # se pierda en redirects HTTP (SELinux / proxies móviles)
+            query_string_auth=_IS_ANDROID,
         )
 
     @classmethod
@@ -170,16 +184,22 @@ class WooCommerceService:
                 son incorrectas.
         """
         service = cls(credentials)
+        log.info(f"connect() url={credentials.url} is_ssl={service._api.is_ssl}")
         try:
             response = service._api.get(cls._TEST_ENDPOINT, params={"per_page": 1})
+            log.info(f"connect() test GET /{cls._TEST_ENDPOINT} → {response.status_code}")
             if response.status_code != 200:
+                body = response.text[:300] if response.text else ""
+                log.error(f"connect() FAILED {response.status_code}: {body}")
                 raise WooConnectionError(
                     f"Credenciales incorrectas o tienda inaccesible (HTTP {response.status_code})"
                 )
         except WooConnectionError:
             raise
         except Exception as exc:
+            log.error(f"connect() EXCEPTION: {type(exc).__name__}: {exc}")
             raise WooConnectionError(f"No se pudo conectar: {exc}") from exc
+        log.info("connect() OK")
         return service
 
     # ------------------------------------------------------------------
@@ -315,10 +335,14 @@ class WooCommerceService:
         Raises:
             WooRequestError: Si el código HTTP no es 200.
         """
+        log.info(f"GET /{endpoint} params={list(params.keys())} url_base={self.credentials.url}")
         response = self._api.get(endpoint, params=params)
+        log.info(f"GET /{endpoint} → {response.status_code}")
         if response.status_code != 200:
+            body = response.text[:300] if response.text else ""
+            log.error(f"GET /{endpoint} FAILED {response.status_code}: {body}")
             raise WooRequestError(
-                f"Error en GET /{endpoint}: HTTP {response.status_code}",
+                f"Error en GET /{endpoint}: HTTP {response.status_code} — {body}",
                 status_code=response.status_code,
             )
         return response.json()
