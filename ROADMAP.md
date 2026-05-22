@@ -149,7 +149,13 @@
 
 ---
 
-### FASE 3.9b — Integración con Google Analytics 4 *(alta complejidad)*
+- [ ] **3.10** Creación de explicación de como funciona la APP
+  - Hay que poner en cada punto donde sacar los datos que necesita o como hacer esas conexiones para que sea más fácil al usuario.
+
+- [ ] **3.11** Creación de expliación de errores más entendibles.
+  - Cuando sale un error el usuario no sabe que marca ese error por tener palabras o nombres tan técnicos, hay que facilitar la comprensión al usuario.
+
+### FASE 3.9b — Integración con Google Analytics 4 _(alta complejidad)_
 
 > Objetivo: Conectar con una propiedad GA4 via OAuth 2.0 para enriquecer
 > el análisis con datos de tráfico y comportamiento de la tienda
@@ -162,7 +168,7 @@
   - Botón "Conectar con Google" abre el flujo OAuth
   - En web/desktop: servidor local temporal captura el callback
   - En Android APK: custom URL scheme via intent filter en `AndroidManifest.xml`
-    *(requiere modificación del build nativo de Flutter — fuera del viewer)*
+    _(requiere modificación del build nativo de Flutter — fuera del viewer)_
 - [ ] **3.9b.3** Persistencia del token de acceso y refresh token
   - Guardar en `shared_preferences` cifrado
   - Renovación automática del access token al expirar (1h)
@@ -178,7 +184,7 @@
 
 ---
 
-### FASE 3.10 — Multicuenta *(media complejidad)*
+### FASE 3.10 — Multicuenta _(media complejidad)_
 
 > Objetivo: Gestionar varias tiendas WooCommerce desde una sola app
 
@@ -195,21 +201,39 @@
 
 ---
 
-### FASE 3.11 — Lector de QR de WooCommerce *(media complejidad)*
+### FASE 3.11 — Conexión rápida por QR de WooCommerce _(alta complejidad)_
 
-> Objetivo: Conectar con una tienda escaneando el QR generado por el plugin
+> Objetivo: Reducir la fricción del onboarding — el usuario no tiene que escribir
+> las dos claves API a mano. WooCommerce genera un QR con el formato `ck_...|cs_...`.
+>
+> **Formato confirmado del QR de WooCommerce**: `ck_171288d2e85472c825e794c7c04cdbfed2785580|cs_cf359ff02f48a8d50ee1830281f6d7ef674d9f21`
+> La URL de la tienda siempre la introduce el usuario manualmente (no viene en el QR).
 
-- [ ] **3.11.1** Integrar plugin de cámara en el APK (`mobile_scanner` via Flutter)
-  - Añadir dependencia Flutter al build de Flet
-  - Permisos de cámara en `AndroidManifest.xml`
-- [ ] **3.11.2** Pantalla de escaneo de QR en login
-  - Botón "Escanear QR" abre la cámara
-  - Parsea el resultado como link `woodash://connect?...`
-  - Rellena el formulario automáticamente y conecta
+#### Flujo principal — cámara integrada _(bloqueado por Flet)_
+
+- [ ] **3.11.1** Integrar `mobile_scanner` como custom control Dart en el APK
+  - Añadir dependencia Flutter `mobile_scanner` al `pubspec.yaml` del build
+  - Escribir un custom control Dart↔Python para exponer el escáner a Flet
+  - Permisos de cámara en `AndroidManifest.xml` (`--permissions camera` en `flet build`)
+  - **Complejidad**: requiere código Dart nativo — fuera del alcance de Flet puro
+- [ ] **3.11.2** Pantalla de escaneo en login
+  - El usuario escribe la URL de la tienda → pulsa "Escanear QR" → se abre la cámara
+  - App parsea `ck_...|cs_...` y conecta automáticamente sin más pasos
+
+#### Flujo secundario — portapapeles _(implementable hoy)_
+
+- [ ] **3.11.3** Parser del formato `ck_...|cs_...` en `services/link_parser.py`
+  - Detectar si el texto pegado es formato QR WooCommerce (`ck_...|cs_...`) o link `woodash://connect?...`
+  - Extraer Consumer Key y Consumer Secret del texto
+- [ ] **3.11.4** Botón "Pegar QR" en la pantalla de login
+  - El usuario escanea el QR con la cámara nativa del móvil (Google Lens, app de cámara)
+  - El SO copia el texto al portapapeles automáticamente
+  - Pulsa "Pegar QR" en WooDash → `page.get_clipboard()` → parsea → conecta
+  - La URL de la tienda debe estar escrita previamente en el campo URL
 
 ---
 
-### FASE 3.12 — Inteligencia Artificial con Gemini *(alta complejidad)*
+### FASE 3.12 — Inteligencia Artificial con Gemini _(alta complejidad)_
 
 > Objetivo: Añadir análisis inteligente de datos de ventas via Gemini API
 
@@ -231,7 +255,7 @@
 
 ---
 
-### FASE 3.13 — Comparativas temporales (YoY / MoM / PoP) *(media complejidad)*
+### FASE 3.13 — Comparativas temporales (YoY / MoM / PoP) _(media complejidad)_
 
 > Objetivo: Contextualizar cada métrica mostrando su evolución respecto
 > al mismo período anterior, para detectar tendencias de un vistazo
@@ -318,7 +342,7 @@
   - Integra firma con keystore vía `.env.signing`
   - `.env.signing.example` como plantilla · `*.jks` en `.gitignore`
 
-- [ ] **6.3** Generar keystore de release *(pendiente — requiere Windows)*
+- [ ] **6.3** Generar keystore de release _(pendiente — requiere Windows)_
   - `keytool -genkey -v -keystore woodash-release.jks -alias woodash ...`
   - Guardar en lugar seguro — sin él no se puede actualizar la app
   - Rellenar `.env.signing` con las contraseñas
@@ -326,13 +350,13 @@
 - [ ] **6.4** Crear cuenta de desarrollador en Google Play Console
   - https://play.google.com/console — pago único de **25 USD**
 
-- [ ] **6.5** Preparar assets de la ficha de Play Store *(pendiente)*
+- [ ] **6.5** Preparar assets de la ficha de Play Store _(pendiente)_
   - Icono 512×512px sin transparencia
   - Mínimo 2 capturas de pantalla del móvil
   - Descripción corta (80 chars) y completa (4000 chars) — borradores en `PUBLISHING.md`
   - URL de política de privacidad — obligatoria
 
-- [ ] **6.6** Build del AAB firmado y subida a Play Store *(pendiente)*
+- [ ] **6.6** Build del AAB firmado y subida a Play Store _(pendiente)_
   - `.\build.ps1 -aab` desde PowerShell en Windows
   - Subir `build\aab\app-release.aab` en Play Console → Producción → Nueva versión
   - Revisión de Google: 1-7 días en la primera publicación
@@ -361,6 +385,22 @@ un `ft.Container` fresh. `main.py` usa ese método en ambas plataformas — sin 
 **Caché offline**: integrada correctamente en `DashboardPage._deferred_load` y
 `DataPage._deferred_load_parents`. Se guarda tras cada carga exitosa y se usa
 automáticamente cuando no hay red.
+
+### Android APK — Bug `certifi` en build ⚠️ (pendiente)
+
+`ModuleNotFoundError: No module named 'certifi'` al arrancar el APK.
+
+**Causa**: `certifi` es dependencia transitiva de `woocommerce` → `requests`. El paso
+`flutter build apk --release` en `build.ps1` (línea 138) reconstruye Flutter directamente
+sin pasar por `flet build`, por lo que `SERIOUS_PYTHON_SITE_PACKAGES` no tiene efecto —
+ese env var solo lo consume `flet build`, no Flutter. Los site-packages del bundle
+son los que empaquetó `flet build apk` en el paso anterior, y `certifi` no se incluye
+si no aparece importado directamente en el código de la app.
+
+**Solución pendiente**: añadir `import certifi` explícito en `main.py` o forzar la
+inclusión via `--source-packages certifi` en el comando `flet build apk` dentro de `build.ps1`.
+Debe ejecutarse desde **PowerShell en Windows nativo** — desde WSL el `.venv` es Linux
+y `uv` lo recrea vacío, rompiendo el entorno.
 
 ---
 

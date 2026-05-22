@@ -4,10 +4,17 @@ Módulo del Dashboard de WooDash.
 Contiene ``DashboardPage``, la vista principal tras el login.
 Muestra los KPIs más importantes de la tienda en tiempo real:
 - Ventas del día, la semana y el mes (importes y número de pedidos).
+- Resumen de pedidos agrupados por estado (últimos 30 días).
 - Top 5 productos más vendidos en los últimos 30 días.
 - Información del último pedido recibido.
 
 Los datos se obtienen del endpoint ``/orders`` de WooCommerce.
+
+Arquitectura:
+    ``DashboardPage`` no hereda de ``ft.View``. En su lugar expone
+    ``render(page)`` que construye los controles directamente sobre
+    ``page`` con ``page.add()``. Esto evita el problema de controles
+    con ``parent`` ya asignado que impedía el rendering en Flet 0.85.1.
 """
 
 from __future__ import annotations
@@ -35,97 +42,95 @@ from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
 
 
-class DashboardPage(ft.View):
+class DashboardPage:
     """
-    Vista de dashboard (ruta ``/dashboard``).
+    Página de dashboard (ruta ``/dashboard``).
 
     Primera vista que ve el usuario después de conectarse.
     Muestra KPIs de ventas, top 5 productos y última venta.
 
     Requiere sesión autenticada en ``AppState``. Si no existe, redirige a ``/``.
+
+    Uso::
+
+        page = DashboardPage()
+        page.render(flet_page)
     """
 
-    def __init__(self, page: ft.Page) -> None:
+    def render(self, page: ft.Page) -> None:
         """
-        Construye el dashboard.
+        Limpia ``page`` y construye todos los controles del dashboard.
+
+        Registra los datos de la página para uso interno y lanza la
+        carga asíncrona de datos. Los controles iniciales muestran un
+        indicador de carga que se reemplaza al terminar.
 
         Args:
             page: Instancia global de ``ft.Page``.
         """
-        super().__init__(
-            route="/dashboard",
-            padding=20,
-            scroll=ft.ScrollMode.AUTO,
-            controls=[
-                ft.Row(
-                    controls=[
-                        ft.Text(DASHBOARD_TITLE, size=20, weight=ft.FontWeight.BOLD),
-                        ft.Row(
-                            controls=[
-                                ft.IconButton(
-                                    icon=ft.Icons.TABLE_CHART,
-                                    tooltip=DASHBOARD_TOOLTIP_DATA,
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/data")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.RECEIPT_LONG,
-                                    tooltip="Pedidos por estado",
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/orders")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.ANALYTICS,
-                                    tooltip=DASHBOARD_TOOLTIP_ANALYTICS,
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/analytics")
-                                    ),
-                                ),
-                            ],
-                            spacing=0,
-                            tight=True,
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                self._build_body(),
-            ],
-        )
         self._pg = page
 
         if not require_auth(page):
             return
 
         self._service = AppState.from_page(page).service
+
+        page.controls.clear()
+        page.add(
+            ft.Container(
+                content=ft.Column(
+                    controls=self._build_controls(page),
+                    scroll=ft.ScrollMode.AUTO,
+                    spacing=16,
+                    expand=True,
+                ),
+                padding=20,
+                expand=True,
+            )
+        )
+        page.update()
+
         asyncio.create_task(self._deferred_load())  # noqa: RUF006
 
-    def build_content(self, page: ft.Page) -> ft.Container:
-        """
-        Devuelve un ``ft.Container`` fresh con el dashboard completo.
-
-        Usado por ``main.py`` para renderizar tanto en Android APK como en
-        web/desktop con un único sistema de routing.
-
-        Args:
-            page: Instancia global de ``ft.Page``.
-
-        Returns:
-            ``ft.Container`` con scroll y todos los controles del dashboard.
-        """
-        fresh = DashboardPage(page)
-        return ft.Container(
-            content=ft.Column(
-                controls=fresh.controls,
-                scroll=ft.ScrollMode.AUTO,
-                spacing=16,
-                expand=True,
+    def _build_controls(self, page: ft.Page) -> list:
+        """Construye la lista de controles inicial (cabecera + cuerpo de carga)."""
+        return [
+            ft.Row(
+                controls=[
+                    ft.Text(DASHBOARD_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Row(
+                        controls=[
+                            ft.IconButton(
+                                icon=ft.Icons.TABLE_CHART,
+                                tooltip=DASHBOARD_TOOLTIP_DATA,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/data")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.RECEIPT_LONG,
+                                tooltip="Pedidos por estado",
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/orders")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.ANALYTICS,
+                                tooltip=DASHBOARD_TOOLTIP_ANALYTICS,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/analytics")
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        tight=True,
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=20,
-            expand=True,
-        )
+            self._build_body(),
+        ]
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -135,7 +140,7 @@ class DashboardPage(ft.View):
         """
         Construye el cuerpo del dashboard con un indicador de carga inicial.
 
-        El contenido se reemplaza al completar ``_load_data``.
+        El contenido se reemplaza al completar ``_deferred_load``.
 
         Returns:
             ``ft.Column`` con el indicador de carga.
@@ -193,7 +198,7 @@ class DashboardPage(ft.View):
 
     async def _deferred_load(self) -> None:
         """
-        Espera a que la vista esté montada y carga los datos sin bloquear la UI.
+        Espera un ciclo de eventos y carga los datos sin bloquear la UI.
 
         Las llamadas a la API se ejecutan en un thread separado con
         ``asyncio.to_thread`` para no congelar el hilo principal de Flet.
@@ -252,7 +257,7 @@ class DashboardPage(ft.View):
         except Exception as exc:
             notify_error(self._pg, str(exc))
             self._body.controls = [ft.Text(str(exc), color=ft.Colors.RED_400)]
-            self.update()
+            self._pg.update()
 
     def _total(self, orders: list[dict]) -> float:
         """Suma el campo ``total`` de una lista de pedidos."""
@@ -315,7 +320,7 @@ class DashboardPage(ft.View):
             self._section_title(DASHBOARD_KPI_TOP5),
             self._build_top5(last30),
         ]
-        self.update()
+        self._pg.update()
 
     def _build_status_summary(self, orders: list[dict]) -> ft.Container:
         """
@@ -518,133 +523,3 @@ class DashboardPage(ft.View):
             border_radius=12,
             shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.08, ft.Colors.BLACK)),
         )
-
-
-def _build_android_dashboard(page: ft.Page) -> None:
-    """Dashboard completo para Android usando Container+Column fresh."""
-    import asyncio
-    from datetime import datetime
-    from collections import Counter
-    from services.app_state import AppState
-    from i18n.es import (
-        DASHBOARD_TITLE, DASHBOARD_LOADING, DASHBOARD_CURRENCY,
-        DASHBOARD_KPI_TODAY, DASHBOARD_KPI_WEEK, DASHBOARD_KPI_MONTH,
-        DASHBOARD_KPI_TOP5, DASHBOARD_KPI_LAST_SALE, DASHBOARD_NO_SALES,
-        DASHBOARD_ORDERS_BY_STATUS,
-    )
-
-    state = AppState.from_page(page)
-    navigate = page.data.get("navigate") if page.data else None
-    is_demo = state.is_demo
-
-    status = ft.Text(DASHBOARD_LOADING, color=ft.Colors.BLUE_600)
-    kpi_today = ft.Text("", size=16)
-    kpi_week = ft.Text("", size=16)
-    kpi_month = ft.Text("", size=16)
-    last_sale = ft.Text("", size=14, color=ft.Colors.GREY_700)
-    top5_col = ft.Column([], spacing=4)
-    status_col = ft.Column([], spacing=4)
-
-    async def load_data():
-        try:
-            svc = state.service
-            orders = await asyncio.to_thread(svc.get_orders, per_page=100)
-            now = datetime.now()
-
-            completed = [o for o in orders if o.get("status") == "completed"]
-            today_sales = sum(float(o.get("total", 0)) for o in completed
-                             if o.get("date_created", "")[:10] == now.strftime("%Y-%m-%d"))
-            week_sales = sum(float(o.get("total", 0)) for o in completed
-                            if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 7)
-            month_sales = sum(float(o.get("total", 0)) for o in completed
-                             if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30)
-
-            kpi_today.value = f"{DASHBOARD_KPI_TODAY}: {DASHBOARD_CURRENCY}{today_sales:.2f}"
-            kpi_week.value = f"{DASHBOARD_KPI_WEEK}: {DASHBOARD_CURRENCY}{week_sales:.2f}"
-            kpi_month.value = f"{DASHBOARD_KPI_MONTH}: {DASHBOARD_CURRENCY}{month_sales:.2f}"
-
-            # Última venta
-            if orders:
-                o = orders[0]
-                billing = o.get("billing", {})
-                name = f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip()
-                last_sale.value = f"{DASHBOARD_KPI_LAST_SALE}: {name} · {DASHBOARD_CURRENCY}{o.get('total', '0')} · {o.get('status', '')}"
-            else:
-                last_sale.value = DASHBOARD_NO_SALES
-
-            # Top 5 productos
-            product_counts: Counter = Counter()
-            for o in completed:
-                for item in o.get("line_items", []):
-                    product_counts[item.get("name", "?")] += item.get("quantity", 1)
-            top5_col.controls.clear()
-            top5_col.controls.append(ft.Text(DASHBOARD_KPI_TOP5, size=15, weight=ft.FontWeight.W_600))
-            for name, qty in product_counts.most_common(5):
-                top5_col.controls.append(ft.Text(f"  {name}: {qty} uds", size=13))
-
-            # Pedidos por estado
-            status_counts = Counter(o.get("status", "?") for o in orders)
-            status_col.controls.clear()
-            status_col.controls.append(ft.Text(DASHBOARD_ORDERS_BY_STATUS, size=15, weight=ft.FontWeight.W_600))
-            for s, cnt in status_counts.most_common():
-                status_col.controls.append(ft.Text(f"  {s}: {cnt}", size=13))
-
-            status.value = ""
-            page.update()
-        except Exception as ex:
-            status.value = f"Error: {ex}"
-            page.update()
-
-    async def go_logout(e):
-        if navigate:
-            await navigate("/")
-
-    async def go_orders(e):
-        if navigate:
-            await navigate("/orders")
-
-    async def go_analytics(e):
-        if navigate:
-            await navigate("/analytics")
-
-    async def go_data(e):
-        if navigate:
-            await navigate("/data")
-
-    demo_banner = ft.Container(
-        content=ft.Text("⚠️ MODO DEMO — datos ficticios", size=12, color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER),
-        bgcolor=ft.Colors.ORANGE_700,
-        padding=8,
-        visible=is_demo,
-    )
-
-    page.add(ft.Container(
-        content=ft.Column(
-            controls=[
-                demo_banner,
-                ft.Text(DASHBOARD_TITLE, size=28, weight=ft.FontWeight.BOLD),
-                ft.TextButton("← Cerrar sesión", on_click=go_logout),
-                ft.Divider(),
-                status,
-                kpi_today,
-                kpi_week,
-                kpi_month,
-                ft.Divider(),
-                last_sale,
-                ft.Divider(),
-                top5_col,
-                ft.Divider(),
-                status_col,
-                ft.Divider(),
-                ft.ElevatedButton("📦 Pedidos", on_click=go_orders),
-                ft.ElevatedButton("📊 Analíticas", on_click=go_analytics),
-                ft.ElevatedButton("🛍️ Productos", on_click=go_data),
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            spacing=8,
-        ),
-        padding=20,
-        expand=True,
-    ))
-
-    asyncio.create_task(load_data())

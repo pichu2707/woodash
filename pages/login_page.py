@@ -52,9 +52,14 @@ from services.woocommerce_service import WooCommerceService, WooConnectionError,
 _PREFS_KEY_URL = "last_wc_url"
 
 
-class LoginPage(ft.View):
+class LoginPage:
     """
-    Vista de autenticación con WooCommerce (ruta ``/``).
+    Página de autenticación con WooCommerce (ruta ``/``).
+
+    No hereda de ``ft.View`` — construye controles frescos directamente
+    sobre ``page`` mediante ``render(page)``. Esto evita el problema de
+    controles con ``parent`` ya asignado que impedía el rendering en
+    Flet 0.85.1.
 
     Layout (de arriba a abajo):
     - Título de la app.
@@ -64,62 +69,54 @@ class LoginPage(ft.View):
     - Sección de compartir link (solo visible si hay sesión activa).
     """
 
-    def __init__(self, page: ft.Page) -> None:
+    def render(self, page: ft.Page) -> None:
         """
-        Construye la vista de login.
+        Limpia ``page`` y construye todos los controles del login.
+
+        Este es el punto de entrada único — ``main.py`` llama a este método
+        para renderizar la página.
 
         Args:
             page: Instancia global de ``ft.Page``.
         """
-        super().__init__(
-            route="/",
-            padding=20,
-            scroll=ft.ScrollMode.AUTO,
-            controls=[
-                ft.Container(
-                    content=ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD),
-                    alignment="center",
-                    padding=ft.Padding(left=0, right=0, top=8, bottom=4),
-                ),
-                ft.Text(LOGIN_TITLE, size=24, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                self._build_quick_connect(),
-                self._build_divider(),
-                self._build_manual_form(page),
-            ],
-        )
         self._pg = page
 
-        # Pre-rellenar la URL desde las credenciales de la sesión restaurada
+        page.controls.clear()
+        page.add(
+            ft.Container(
+                content=ft.Column(
+                    controls=self._build_controls(page),
+                    scroll=ft.ScrollMode.AUTO,
+                    spacing=12,
+                    expand=True,
+                ),
+                padding=20,
+                expand=True,
+            )
+        )
+        page.update()
+
+    def _build_controls(self, page: ft.Page) -> list:
+        """Construye la lista de controles del login."""
+        controls = [
+            ft.Container(
+                content=ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD),
+                alignment=ft.Alignment(0, 0),
+                padding=ft.Padding(left=0, right=0, top=8, bottom=4),
+            ),
+            ft.Text(LOGIN_TITLE, size=24, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
+            self._build_quick_connect(),
+            self._build_divider(),
+            self._build_manual_form(page),
+        ]
+
+        # Sección de compartir link — solo si hay sesión activa
         state = AppState.from_page(page)
         if state.is_authenticated and state.credentials:
             self.url_field.value = state.credentials.url
-            self.controls.append(self._build_share_section(state))
+            controls.append(self._build_share_section(state))
 
-    def build_content(self, page: ft.Page) -> ft.Container:
-        """
-        Devuelve un ``ft.Container`` fresh con todos los controles del login.
-
-        Usado por ``main.py`` para renderizar tanto en Android APK como en
-        web/desktop con un único sistema de routing.
-
-        Args:
-            page: Instancia global de ``ft.Page``.
-
-        Returns:
-            ``ft.Container`` con scroll y todos los controles construidos fresh.
-        """
-        # Construir instancia fresh para obtener controles sin parent
-        fresh = LoginPage(page)
-        return ft.Container(
-            content=ft.Column(
-                controls=fresh.controls,
-                scroll=ft.ScrollMode.AUTO,
-                spacing=12,
-                expand=True,
-            ),
-            padding=20,
-            expand=True,
-        )
+        return controls
 
     # ------------------------------------------------------------------
     # Sección 1 — Conexión rápida por link
@@ -185,7 +182,7 @@ class LoginPage(ft.View):
         self.url_field.value = creds.url
         self.key_field.value = creds.consumer_key
         self.secret_field.value = creds.consumer_secret
-        self.update()
+        self._pg.update()
         self._do_connect(creds)
 
     # ------------------------------------------------------------------
@@ -361,24 +358,17 @@ class LoginPage(ft.View):
         """
         Activa o desactiva el estado de carga en el formulario.
 
-        Muestra el ProgressRing y deshabilita el botón mientras se conecta,
-        para que el usuario sepa que la app está trabajando.
-
         Args:
             loading: ``True`` para activar la carga, ``False`` para desactivarla.
         """
         self._progress.visible = loading
         self._connect_btn.disabled = loading
         self._connect_btn.text = LOGIN_CONNECTING if loading else LOGIN_BUTTON
-        self.update()
+        self._pg.update()
 
     def _do_connect(self, credentials: WooCredentials) -> None:
         """
         Punto único de conexión — lanza la coroutine async en el event loop.
-
-        Delega el trabajo real a ``_do_connect_async`` vía ``asyncio.create_task``
-        para poder usar ``await`` en las llamadas async de Flet 0.85
-        sin bloquear el hilo de UI.
 
         Args:
             credentials: Credenciales listas para intentar la conexión.
@@ -410,129 +400,3 @@ class LoginPage(ft.View):
             notify_error(self._pg, str(exc))
         finally:
             self._set_loading(False)
-
-
-def _build_android_login(page: ft.Page) -> None:
-    """
-    Construye la UI de login para Android usando Container+Column fresh.
-    Los controles se construyen desde cero para evitar el problema de parent.
-    """
-    url_field = ft.TextField(label=LOGIN_FIELD_URL, hint_text="https://mi-tienda.com", expand=True)
-    key_field = ft.TextField(label=LOGIN_FIELD_KEY, expand=True)
-    secret_field = ft.TextField(label=LOGIN_FIELD_SECRET, expand=True, password=True, can_reveal_password=True)
-    link_field = ft.TextField(
-        hint_text=LOGIN_LINK_FIELD_HINT,
-        expand=True,
-        multiline=True,
-        min_lines=2,
-        max_lines=4,
-    )
-    status_text = ft.Text("", color=ft.Colors.RED_600)
-    progress = ft.ProgressRing(visible=False, width=24, height=24)
-    connect_btn = ft.ElevatedButton(LOGIN_BUTTON, icon=ft.Icons.LOGIN)
-    link_btn = ft.ElevatedButton(
-        LOGIN_LINK_BUTTON,
-        icon=ft.Icons.LINK,
-        style=ft.ButtonStyle(
-            color={ft.ControlState.DEFAULT: "white"},
-            bgcolor={ft.ControlState.DEFAULT: ft.Colors.INDIGO_600},
-        ),
-    )
-
-    async def do_connect(e):
-        url = url_field.value.strip()
-        key = key_field.value.strip()
-        secret = secret_field.value.strip()
-        if not url or not key or not secret:
-            status_text.value = LOGIN_ERROR_EMPTY
-            status_text.color = ft.Colors.RED_600
-            page.update()
-            return
-        connect_btn.disabled = True
-        progress.visible = True
-        status_text.value = LOGIN_CONNECTING
-        status_text.color = ft.Colors.BLUE_600
-        page.update()
-        try:
-            creds = WooCredentials(url=url, consumer_key=key, consumer_secret=secret)
-            svc = WooCommerceService(creds)
-            svc.get_orders(per_page=1)
-            state = AppState.from_page(page)
-            await state.authenticate(svc, page)
-            navigate = page.data.get("navigate") if page.data else None
-            if navigate:
-                await navigate("/dashboard")
-        except Exception as ex:
-            status_text.value = f"{LOGIN_ERROR_CONNECTION}: {ex}"
-            status_text.color = ft.Colors.RED_600
-            connect_btn.disabled = False
-            progress.visible = False
-            page.update()
-
-    async def do_connect_link(e):
-        raw = link_field.value.strip()
-        if not raw:
-            status_text.value = LOGIN_LINK_ERROR_EMPTY
-            status_text.color = ft.Colors.RED_600
-            page.update()
-            return
-        try:
-            result = parse_connection_link(raw)
-            creds = result.credentials
-            url_field.value = creds.url
-            key_field.value = creds.consumer_key
-            secret_field.value = creds.consumer_secret
-            page.update()
-            await do_connect(e)
-        except LinkParseError:
-            status_text.value = LOGIN_LINK_ERROR_FORMAT
-            status_text.color = ft.Colors.RED_600
-            page.update()
-
-    connect_btn.on_click = do_connect
-    link_btn.on_click = do_connect_link
-
-    state = AppState.from_page(page)
-    if state.is_authenticated and state.credentials:
-        url_field.value = state.credentials.url
-
-    navigate = page.data.get("navigate") if page.data else None
-
-    async def do_demo(e):
-        AppState.activate_demo(page)
-        if navigate:
-            await navigate("/dashboard")
-
-    demo_btn = ft.TextButton(
-        "Explorar en modo demo →",
-        icon=ft.Icons.PLAY_CIRCLE_OUTLINE,
-        on_click=do_demo,
-        style=ft.ButtonStyle(color=ft.Colors.INDIGO_400),
-    )
-
-    page.add(ft.Container(
-        content=ft.Column(
-            controls=[
-                ft.Text("WooDash", size=32, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
-                ft.Text(LOGIN_TITLE, size=18, text_align=ft.TextAlign.CENTER),
-                demo_btn,
-                ft.Divider(),
-                ft.Text(LOGIN_LINK_SECTION_TITLE, size=16, weight=ft.FontWeight.W_600),
-                ft.Text(LOGIN_LINK_SECTION_SUBTITLE, size=13, color=ft.Colors.GREY_600),
-                link_field,
-                link_btn,
-                ft.Divider(),
-                ft.Text(LOGIN_DIVIDER_MANUAL, size=14, color=ft.Colors.GREY_600, text_align=ft.TextAlign.CENTER),
-                url_field,
-                key_field,
-                secret_field,
-                progress,
-                status_text,
-                connect_btn,
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            spacing=12,
-        ),
-        padding=20,
-        expand=True,
-    ))

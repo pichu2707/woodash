@@ -4,6 +4,12 @@ Módulo de la página de análisis de pedidos por estado.
 Contiene ``OrdersPage``, la vista dedicada al análisis de pedidos
 agrupados por su estado (completado, pendiente, en proceso, devuelto…).
 
+Arquitectura:
+    ``OrdersPage`` no hereda de ``ft.View``. En su lugar expone
+    ``render(page)`` que construye los controles directamente sobre
+    ``page`` con ``page.add()``. Esto evita el problema de controles
+    con ``parent`` ya asignado que impedía el rendering en Flet 0.85.1.
+
 Secciones:
 - KPIs por estado: número de pedidos e importe total de cada estado.
 - Gráfico de barras: productos más vendidos filtrado por estado.
@@ -73,95 +79,94 @@ _CHART_COLORS = [
 _PAGE_SIZE = 15
 
 
-class OrdersPage(ft.View):
+class OrdersPage:
     """
-    Vista de análisis de pedidos por estado (ruta ``/orders``).
+    Página de análisis de pedidos por estado (ruta ``/orders``).
 
     Carga todos los pedidos de los últimos 30 días y permite
     filtrarlos por estado y por producto.
 
     Requiere sesión autenticada en ``AppState``.
+
+    Uso::
+
+        page = OrdersPage()
+        page.render(flet_page)
     """
 
-    def __init__(self, page: ft.Page) -> None:
+    def render(self, page: ft.Page) -> None:
+        """
+        Limpia ``page`` y construye todos los controles de la página de pedidos.
+
+        Args:
+            page: Instancia global de ``ft.Page``.
+        """
+        self._pg = page
         self._all_orders: list[dict] = []
         self._all_products: list[dict] = []
         self._current_page: int = 0
-
-        super().__init__(
-            route="/orders",
-            padding=20,
-            scroll=ft.ScrollMode.AUTO,
-            controls=[
-                ft.Row(
-                    controls=[
-                        ft.Text(ORDERS_TITLE, size=20, weight=ft.FontWeight.BOLD),
-                        ft.Row(
-                            controls=[
-                                ft.IconButton(
-                                    icon=ft.Icons.DASHBOARD,
-                                    tooltip=ORDERS_TOOLTIP_DASHBOARD,
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/dashboard")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.TABLE_CHART,
-                                    tooltip=ORDERS_TOOLTIP_DATA,
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/data")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.ANALYTICS,
-                                    tooltip=ORDERS_TOOLTIP_ANALYTICS,
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/analytics")
-                                    ),
-                                ),
-                            ],
-                            spacing=0,
-                            tight=True,
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                self._build_loading(),
-            ],
-        )
-        self._pg = page
 
         if not require_auth(page):
             return
 
         self._service = AppState.from_page(page).service
+
+        page.controls.clear()
+        page.add(
+            ft.Container(
+                content=ft.Column(
+                    controls=self._build_controls(page),
+                    scroll=ft.ScrollMode.AUTO,
+                    spacing=16,
+                    expand=True,
+                ),
+                padding=20,
+                expand=True,
+            )
+        )
+        page.update()
+
         asyncio.create_task(self._deferred_load())  # noqa: RUF006
 
-    def build_content(self, page: ft.Page) -> ft.Container:
-        """
-        Devuelve un ``ft.Container`` fresh con la página de pedidos completa.
-
-        Incluye KPIs por estado, filtros, gráficos de ingresos y productos,
-        y tabla paginada. Funciona en Android APK y web.
-
-        Args:
-            page: Instancia global de ``ft.Page``.
-
-        Returns:
-            ``ft.Container`` con scroll y todos los controles de pedidos.
-        """
-        fresh = OrdersPage(page)
-        return ft.Container(
-            content=ft.Column(
-                controls=fresh.controls,
-                scroll=ft.ScrollMode.AUTO,
-                spacing=16,
-                expand=True,
+    def _build_controls(self, page: ft.Page) -> list:
+        """Construye la lista de controles inicial (cabecera + cuerpo de carga)."""
+        return [
+            ft.Row(
+                controls=[
+                    ft.Text(ORDERS_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Row(
+                        controls=[
+                            ft.IconButton(
+                                icon=ft.Icons.DASHBOARD,
+                                tooltip=ORDERS_TOOLTIP_DASHBOARD,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/dashboard")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.TABLE_CHART,
+                                tooltip=ORDERS_TOOLTIP_DATA,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/data")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.ANALYTICS,
+                                tooltip=ORDERS_TOOLTIP_ANALYTICS,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/analytics")
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        tight=True,
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=20,
-            expand=True,
-        )
+            self._build_loading(),
+        ]
 
     # ------------------------------------------------------------------
     # Construcción de UI base
@@ -243,15 +248,14 @@ class OrdersPage(ft.View):
             self._build_charts_section(),
             self._build_table_section(),
         ]
-        self.update()
+        self._pg.update()
 
     # ------------------------------------------------------------------
     # KPIs por estado
     # ------------------------------------------------------------------
 
     def _build_kpi_section(self) -> ft.Column:
-        """4 tarjetas de KPI: una por cada estado con pedidos."""
-        # Agrupa pedidos por estado
+        """Tarjetas de KPI: una por cada estado con pedidos."""
         by_status: dict[str, list[dict]] = {}
         for order in self._all_orders:
             s = order.get("status", "unknown")
@@ -314,7 +318,6 @@ class OrdersPage(ft.View):
 
     def _build_filters(self) -> ft.Container:
         """Dropdown de estado + dropdown de producto."""
-        # Opciones de estado disponibles en los datos
         statuses_in_data = sorted({o.get("status", "") for o in self._all_orders})
         status_options = [ft.dropdown.Option(key="all", text=ORDERS_STATUS_ALL)] + [
             ft.dropdown.Option(
@@ -324,7 +327,6 @@ class OrdersPage(ft.View):
             for s in statuses_in_data
         ]
 
-        # Opciones de producto (solo padres)
         parents = [p for p in self._all_products if p.get("parent") == 0]
         product_options = [
             ft.dropdown.Option(key="all", text=ORDERS_FILTER_ALL_PRODUCTS)
@@ -369,7 +371,6 @@ class OrdersPage(ft.View):
         product_val = getattr(self._product_filter, "value", None)
         if product_val and product_val != "all":
             pid = int(product_val)
-            # Incluir pedidos que contienen ese producto o sus variaciones
             valid_ids = {
                 p["id"]
                 for p in self._all_products
@@ -388,7 +389,7 @@ class OrdersPage(ft.View):
         filtered = self._get_filtered_orders()
         self._charts_column.controls = self._build_charts(filtered)
         self._render_table(filtered)
-        self.update()
+        self._pg.update()
 
     # ------------------------------------------------------------------
     # Gráficos
@@ -404,7 +405,7 @@ class OrdersPage(ft.View):
         return self._charts_column
 
     def _build_charts(self, orders: list[dict]) -> list[ft.Control]:
-        """Construye los tres gráficos con los pedidos dados."""
+        """Construye los gráficos con los pedidos dados."""
         controls: list[ft.Control] = []
 
         if not orders:
@@ -421,7 +422,7 @@ class OrdersPage(ft.View):
     def _build_revenue_by_status_chart(self, orders: list[dict]) -> ft.Container:
         """
         Barras de progreso horizontales: ingresos totales por estado.
-        Igual que el gráfico de categorías — responsive en mobile.
+        Responsive en mobile — sin dependencia de flet-charts.
         """
         by_status: dict[str, float] = {}
         for o in orders:
@@ -471,19 +472,14 @@ class OrdersPage(ft.View):
 
     def _build_products_by_status_chart(self, orders: list[dict]) -> ft.Container:
         """
-        Gráfico de barras: top productos vendidos en los pedidos filtrados.
-        Muestra el nombre del producto y el estado de los pedidos donde aparece.
+        Barras horizontales: top productos vendidos en los pedidos filtrados.
         """
-        # Sumar unidades por (producto, estado)
         sales: dict[str, int] = {}
         for order in orders:
-            status = order.get("status", "unknown")
-            _label, _ = _STATUS_META.get(status, (status.capitalize(), ""))
             for item in order.get("line_items", []):
                 name = item.get("name", "Desconocido")
                 qty = int(item.get("quantity") or 1)
-                key = f"{name}"
-                sales[key] = sales.get(key, 0) + qty
+                sales[name] = sales.get(name, 0) + qty
 
         if not sales:
             return self._card(ORDERS_CHART_PRODUCTS_BY_STATUS, ft.Text("—"))
@@ -667,105 +663,16 @@ class OrdersPage(ft.View):
         self._table_column.controls = cards
 
     def _prev_page(self, e: ft.ControlEvent) -> None:
+        """Retrocede a la página anterior."""
         if self._current_page > 0:
             self._current_page -= 1
             self._render_table(self._get_filtered_orders())
-            self.update()
+            self._pg.update()
 
     def _next_page(self, e: ft.ControlEvent) -> None:
+        """Avanza a la página siguiente."""
         filtered = self._get_filtered_orders()
         if (self._current_page + 1) * _PAGE_SIZE < len(filtered):
             self._current_page += 1
             self._render_table(filtered)
-            self.update()
-
-
-def _build_android_orders(page: ft.Page) -> None:
-    """Página de pedidos para Android — Container+Column fresh."""
-    import asyncio
-    from services.app_state import AppState
-    from i18n.es import (
-        ORDERS_TITLE, ORDERS_STATUS_ALL, ORDERS_STATUS_COMPLETED,
-        ORDERS_STATUS_PROCESSING, ORDERS_STATUS_PENDING, ORDERS_STATUS_CANCELLED,
-        ORDERS_TABLE_EMPTY,
-    )
-
-    state = AppState.from_page(page)
-    navigate = page.data.get("navigate") if page.data else None
-
-    all_orders: list = []
-    status_text = ft.Text("Cargando pedidos...", color=ft.Colors.BLUE_600)
-    orders_col = ft.Column([], spacing=6, scroll=ft.ScrollMode.AUTO)
-    status_filter = ft.Dropdown(
-        label="Estado",
-        options=[
-            ft.dropdown.Option("all", ORDERS_STATUS_ALL),
-            ft.dropdown.Option("completed", ORDERS_STATUS_COMPLETED),
-            ft.dropdown.Option("processing", ORDERS_STATUS_PROCESSING),
-            ft.dropdown.Option("pending", ORDERS_STATUS_PENDING),
-            ft.dropdown.Option("cancelled", ORDERS_STATUS_CANCELLED),
-        ],
-        value="all",
-        expand=True,
-    )
-
-    def render_orders(orders):
-        orders_col.controls.clear()
-        filtered = [o for o in orders
-                   if status_filter.value == "all" or o.get("status") == status_filter.value]
-        if not filtered:
-            orders_col.controls.append(ft.Text(ORDERS_TABLE_EMPTY, color=ft.Colors.GREY_600))
-        for o in filtered:
-            num = o.get("number", "?")
-            total = o.get("total", "0")
-            st = o.get("status", "")
-            date = o.get("date_created", "")[:10]
-            billing = o.get("billing", {})
-            name = f"{billing.get('first_name', '')} {billing.get('last_name', '')}".strip() or "Cliente"
-            items = ", ".join(i.get("name", "") for i in o.get("line_items", [])[:2])
-            orders_col.controls.append(ft.Text(
-                f"#{num} · {name}\n{items}\n{total}€ · {st} · {date}",
-                size=13,
-            ))
-            orders_col.controls.append(ft.Divider(height=1))
-        page.update()
-
-    def on_filter_change(e):
-        render_orders(all_orders)
-
-    status_filter.on_select = on_filter_change
-
-    async def load_data():
-        nonlocal all_orders
-        try:
-            svc = state.service
-            all_orders = await asyncio.to_thread(svc.get_orders, per_page=50)
-            status_text.value = f"{len(all_orders)} pedidos"
-            render_orders(all_orders)
-        except Exception as ex:
-            status_text.value = f"Error: {ex}"
-            page.update()
-
-    async def go_back(e):
-        if navigate:
-            await navigate("/dashboard")
-
-    page.add(ft.Container(
-        content=ft.Column(
-            controls=[
-                ft.Text(ORDERS_TITLE, size=28, weight=ft.FontWeight.BOLD),
-                ft.TextButton("← Dashboard", on_click=go_back),
-                status_filter,
-                ft.Divider(),
-                status_text,
-                orders_col,
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            spacing=8,
-            expand=True,
-        ),
-        padding=20,
-        expand=True,
-    ))
-
-    asyncio.create_task(load_data())
+            self._pg.update()

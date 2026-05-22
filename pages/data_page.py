@@ -5,6 +5,12 @@ Contiene ``DataPage``, la vista principal de consulta de productos.
 Permite filtrar el catálogo de WooCommerce por rango de fechas,
 rango de precio y producto padre, con paginación y exportación a CSV.
 
+Arquitectura:
+    ``DataPage`` no hereda de ``ft.View``. En su lugar expone
+    ``render(page)`` que construye los controles directamente sobre
+    ``page`` con ``page.add()``. Esto evita el problema de controles
+    con ``parent`` ya asignado que impedía el rendering en Flet 0.85.1.
+
 Mejoras 3.2:
 - Paginación: controles Anterior / Página X / Siguiente sobre la tabla.
 - Exportar CSV: genera un archivo con los productos visibles actualmente.
@@ -50,79 +56,46 @@ from services.ui_helpers import notify_error, notify_success, require_auth
 _PAGE_SIZE = 20  # productos por página
 
 
-class DataPage(ft.View):
+class DataPage:
     """
-    Vista de datos de productos (ruta ``/data``).
+    Página de datos de productos (ruta ``/data``).
 
-    Muestra una tabla con los productos de WooCommerce con filtros,
-    paginación client-side y exportación a CSV.
+    Muestra una lista de tarjetas con los productos de WooCommerce
+    con filtros en cascada, paginación client-side y exportación a CSV.
 
     Requiere sesión autenticada en ``AppState``. Si no existe, redirige a ``/``.
 
     Attributes:
         _all_products: Lista completa de productos cargados desde la API.
         _current_page: Página actual del paginador (0-indexed).
+        _file_picker: FilePicker registrado en ``page.services`` por ``main.py``.
+                      ``None`` en móvil — el botón CSV queda oculto.
+
+    Uso::
+
+        page = DataPage(file_picker=picker)
+        page.render(flet_page)
     """
 
-    def __init__(self, page: ft.Page, *, file_picker: ft.FilePicker | None) -> None:
+    def __init__(self, *, file_picker: ft.FilePicker | None) -> None:
         """
-        Construye la vista de datos.
+        Inicializa la página con el FilePicker opcional.
 
         Args:
-            page: Instancia global de ``ft.Page``.
-            file_picker: FilePicker registrado en ``page.overlay`` por ``main.py``.
-                         ``None`` en el viewer móvil de Flet, donde FilePicker
-                         no está soportado. En ese caso el botón CSV queda oculto.
+            file_picker: FilePicker registrado en ``page.services`` por ``main.py``.
+                         ``None`` en el viewer móvil, donde FilePicker no está soportado.
         """
         self._all_products: list[dict] = []
         self._current_page: int = 0
         self._file_picker = file_picker
 
-        super().__init__(
-            route="/data",
-            padding=20,
-            scroll=ft.ScrollMode.AUTO,
-            controls=[
-                ft.Row(
-                    controls=[
-                        ft.Text(DATA_TITLE, size=20, weight=ft.FontWeight.BOLD),
-                        ft.Row(
-                            controls=[
-                                ft.IconButton(
-                                    icon=ft.Icons.RECEIPT_LONG,
-                                    tooltip="Pedidos por estado",
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/orders")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.ANALYTICS,
-                                    tooltip=DATA_TOOLTIP_ANALYTICS,
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/analytics")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.DASHBOARD,
-                                    tooltip="Dashboard",
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/dashboard")
-                                    ),
-                                ),
-                            ],
-                            spacing=0,
-                            tight=True,
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                self._build_filters(page),
-                self._build_pagination(),
-                self._build_table(),
-                self._build_csv_button(),
-            ],
-        )
+    def render(self, page: ft.Page) -> None:
+        """
+        Limpia ``page`` y construye todos los controles de la página de datos.
+
+        Args:
+            page: Instancia global de ``ft.Page``.
+        """
         self._pg = page
 
         if not require_auth(page):
@@ -130,32 +103,66 @@ class DataPage(ft.View):
 
         self._state = AppState.from_page(page)
         self._service = self._state.service
+
+        page.controls.clear()
+        page.add(
+            ft.Container(
+                content=ft.Column(
+                    controls=self._build_controls(page),
+                    scroll=ft.ScrollMode.AUTO,
+                    spacing=12,
+                    expand=True,
+                ),
+                padding=20,
+                expand=True,
+            )
+        )
+        page.update()
+
         asyncio.create_task(self._deferred_load_parents())  # noqa: RUF006
 
-    def build_content(self, page: ft.Page) -> ft.Container:
-        """
-        Devuelve un ``ft.Container`` fresh con la página de datos completa.
-
-        Usado por ``main.py`` para renderizar tanto en Android APK como en
-        web/desktop con un único sistema de routing.
-
-        Args:
-            page: Instancia global de ``ft.Page``.
-
-        Returns:
-            ``ft.Container`` con scroll, filtros en cascada y paginación.
-        """
-        fresh = DataPage(page, file_picker=self._file_picker)
-        return ft.Container(
-            content=ft.Column(
-                controls=fresh.controls,
-                scroll=ft.ScrollMode.AUTO,
-                spacing=12,
-                expand=True,
+    def _build_controls(self, page: ft.Page) -> list:
+        """Construye la lista de controles de la página."""
+        return [
+            ft.Row(
+                controls=[
+                    ft.Text(DATA_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Row(
+                        controls=[
+                            ft.IconButton(
+                                icon=ft.Icons.RECEIPT_LONG,
+                                tooltip="Pedidos por estado",
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/orders")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.ANALYTICS,
+                                tooltip=DATA_TOOLTIP_ANALYTICS,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/analytics")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.DASHBOARD,
+                                tooltip="Dashboard",
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/dashboard")
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        tight=True,
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=20,
-            expand=True,
-        )
+            self._build_filters(page),
+            self._build_pagination(),
+            self._build_table(),
+            self._build_csv_button(),
+        ]
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -317,10 +324,11 @@ class DataPage(ft.View):
 
     async def _deferred_load_parents(self) -> None:
         """
-        Espera a que la vista esté montada y carga los productos sin bloquear la UI.
+        Espera un ciclo de eventos y carga los productos sin bloquear la UI.
 
         La llamada a la API se ejecuta en un thread separado con
         ``asyncio.to_thread`` para no congelar el hilo principal de Flet.
+        Guarda en caché y usa caché si no hay red.
         """
         await asyncio.sleep(0)
         if not self._service:
@@ -331,10 +339,10 @@ class DataPage(ft.View):
                     self._service.get_products, per_page=100
                 )
                 # Guardar en caché para uso offline
-                await self._state.save_cache(self._pg, "cache_products", self._all_products)
+                await AppState.save_cache(self._pg, "cache_products", self._all_products)
             except Exception:
                 # Sin red — intentar caché
-                self._all_products = await self._state.load_cache(self._pg, "cache_products")
+                self._all_products = await AppState.load_cache(self._pg, "cache_products")
                 if not self._all_products:
                     raise
 
@@ -357,7 +365,6 @@ class DataPage(ft.View):
         parent_val = self.parent_filter.value
 
         if not parent_val or parent_val == "todos":
-            # Sin padre: deshabilitar variación y limpiar selección
             self.variation_filter.options = [
                 ft.dropdown.Option(key="todas", text=DATA_FILTER_VARIATION_ALL)
             ]
@@ -397,7 +404,6 @@ class DataPage(ft.View):
 
         id_raw = (self.id_filter.value or "").strip()
         if id_raw:
-            # Prioridad máxima: ID exacto
             try:
                 target_id = int(id_raw)
                 products = [p for p in products if p.get("id") == target_id]
@@ -414,7 +420,6 @@ class DataPage(ft.View):
                 parent_val = self.parent_filter.value
                 if parent_val and parent_val != "todos":
                     parent_id = int(parent_val)
-                    # Incluir el padre mismo + todas sus variaciones
                     products = [
                         p
                         for p in products
@@ -528,7 +533,7 @@ class DataPage(ft.View):
         self._page_label.value = f"{DATA_PAGINATION_PAGE} {self._current_page + 1} / {total_pages}"
         self._btn_prev.disabled = self._current_page == 0
         self._btn_next.disabled = end >= total
-        self.update()
+        self._pg.update()
 
     # ------------------------------------------------------------------
     # Paginación
@@ -605,8 +610,6 @@ class DataPage(ft.View):
                 src_bytes=csv_bytes,
             )
 
-            # En desktop save_path es la ruta; en web/Android es None
-            # porque el sistema ya gestionó la descarga con src_bytes.
             if save_path:
                 Path(save_path).write_bytes(csv_bytes)
                 notify_success(self._pg, f"{DATA_EXPORT_CSV_SUCCESS}\n{save_path}")
@@ -615,94 +618,3 @@ class DataPage(ft.View):
 
         except Exception as exc:
             notify_error(self._pg, f"{DATA_EXPORT_CSV_ERROR}\n{exc}")
-
-
-def _build_android_data(page: ft.Page) -> None:
-    """Página de productos para Android — Container+Column fresh."""
-    import asyncio
-    from services.app_state import AppState
-    from i18n.es import DATA_TITLE, DATA_EMPTY, DATA_FILTER_PRICE_LABEL
-
-    state = AppState.from_page(page)
-    navigate = page.data.get("navigate") if page.data else None
-
-    all_products: list = []
-    status_text = ft.Text("Cargando productos...", color=ft.Colors.BLUE_600)
-    products_col = ft.Column([], spacing=6, scroll=ft.ScrollMode.AUTO)
-    search_field = ft.TextField(label="Buscar producto", expand=True)
-    price_from = ft.TextField(label="Precio desde", width=120, keyboard_type=ft.KeyboardType.NUMBER)
-    price_to = ft.TextField(label="Precio hasta", width=120, keyboard_type=ft.KeyboardType.NUMBER)
-
-    def render_products(products):
-        products_col.controls.clear()
-        query = search_field.value.strip().lower()
-        p_from = float(price_from.value) if price_from.value else None
-        p_to = float(price_to.value) if price_to.value else None
-
-        filtered = products
-        if query:
-            filtered = [p for p in filtered if query in p.get("name", "").lower()]
-        if p_from is not None:
-            filtered = [p for p in filtered if float(p.get("price") or 0) >= p_from]
-        if p_to is not None:
-            filtered = [p for p in filtered if float(p.get("price") or 0) <= p_to]
-
-        if not filtered:
-            products_col.controls.append(ft.Text(DATA_EMPTY, color=ft.Colors.GREY_600))
-        for p in filtered:
-            name = p.get("name", "Sin nombre")
-            price = p.get("price", "0")
-            stock = p.get("stock_quantity", "N/A")
-            sku = p.get("sku", "")
-            pid = p.get("id", "")
-            ptype = p.get("type", "")
-            products_col.controls.append(ft.Text(
-                f"#{pid} · {name}\n{price}€ · Stock: {stock} · {ptype}{' · ' + sku if sku else ''}",
-                size=13,
-            ))
-            products_col.controls.append(ft.Divider(height=1))
-        page.update()
-
-    def on_search_change(e):
-        render_products(all_products)
-
-    search_field.on_change = on_search_change
-    price_from.on_change = on_search_change
-    price_to.on_change = on_search_change
-
-    async def load_data():
-        nonlocal all_products
-        try:
-            svc = state.service
-            all_products = await asyncio.to_thread(svc.get_products, per_page=50)
-            status_text.value = f"{len(all_products)} productos"
-            render_products(all_products)
-        except Exception as ex:
-            status_text.value = f"Error: {ex}"
-            page.update()
-
-    async def go_back(e):
-        if navigate:
-            await navigate("/dashboard")
-
-    page.add(ft.Container(
-        content=ft.Column(
-            controls=[
-                ft.Text(DATA_TITLE, size=28, weight=ft.FontWeight.BOLD),
-                ft.TextButton("← Dashboard", on_click=go_back),
-                search_field,
-                ft.Text(DATA_FILTER_PRICE_LABEL, size=13, color=ft.Colors.GREY_600),
-                ft.Row([price_from, price_to], spacing=8),
-                ft.Divider(),
-                status_text,
-                products_col,
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            spacing=8,
-            expand=True,
-        ),
-        padding=20,
-        expand=True,
-    ))
-
-    asyncio.create_task(load_data())

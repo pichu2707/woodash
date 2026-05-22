@@ -11,6 +11,12 @@ tres gráficos nativos de Flet usando ``flet-charts``:
 
 Los gráficos son compatibles con Android, iOS y Web.
 
+Arquitectura:
+    ``AnalyticsPage`` no hereda de ``ft.View``. En su lugar expone
+    ``render(page)`` que construye los controles directamente sobre
+    ``page`` con ``page.add()``. Esto evita el problema de controles
+    con ``parent`` ya asignado que impedía el rendering en Flet 0.85.1.
+
 Mejoras 3.3:
 - Cambiado de endpoint ``/products`` a ``/orders`` para datos de ventas reales.
 - Gráficos renderizados con ``flet-charts`` en lugar de placeholders de texto.
@@ -47,97 +53,91 @@ _COLORS = [
 ]
 
 
-class AnalyticsPage(ft.View):
+class AnalyticsPage:
     """
-    Vista de análisis de ventas (ruta ``/analytics``).
+    Página de análisis de ventas (ruta ``/analytics``).
 
     Carga los pedidos de los últimos 30 días al montarse y construye
     tres gráficos nativos con ``flet-charts``.
 
     Requiere sesión autenticada en ``AppState``. Si no existe, redirige a ``/``.
+
+    Uso::
+
+        page = AnalyticsPage()
+        page.render(flet_page)
     """
 
-    def __init__(self, page: ft.Page) -> None:
+    def render(self, page: ft.Page) -> None:
         """
-        Construye la vista de analytics.
+        Limpia ``page`` y construye todos los controles de analytics.
 
         Args:
             page: Instancia global de ``ft.Page``.
         """
-        super().__init__(
-            route="/analytics",
-            padding=20,
-            scroll=ft.ScrollMode.AUTO,
-            controls=[
-                ft.Row(
-                    controls=[
-                        ft.Text(ANALYTICS_TITLE, size=20, weight=ft.FontWeight.BOLD),
-                        ft.Row(
-                            controls=[
-                                ft.IconButton(
-                                    icon=ft.Icons.TABLE_CHART,
-                                    tooltip=ANALYTICS_TOOLTIP_DATA,
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/data")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.RECEIPT_LONG,
-                                    tooltip="Pedidos por estado",
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/orders")
-                                    ),
-                                ),
-                                ft.IconButton(
-                                    icon=ft.Icons.DASHBOARD,
-                                    tooltip="Dashboard",
-                                    on_click=lambda _: asyncio.create_task(
-                                        page.push_route("/dashboard")
-                                    ),
-                                ),
-                            ],
-                            spacing=0,
-                            tight=True,
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
-                self._build_charts_container(),
-            ],
-        )
         self._pg = page
 
         if not require_auth(page):
             return
 
         self._service = AppState.from_page(page).service
+
+        page.controls.clear()
+        page.add(
+            ft.Container(
+                content=ft.Column(
+                    controls=self._build_controls(page),
+                    scroll=ft.ScrollMode.AUTO,
+                    spacing=16,
+                    expand=True,
+                ),
+                padding=20,
+                expand=True,
+            )
+        )
+        page.update()
+
         asyncio.create_task(self._deferred_load())  # noqa: RUF006
 
-    def build_content(self, page: ft.Page) -> ft.Container:
-        """
-        Devuelve un ``ft.Container`` fresh con la página de analíticas completa.
-
-        Incluye los tres gráficos nativos (BarChart, LineChart, PieChart) y
-        las barras horizontales por categoría. Funciona en Android APK y web.
-
-        Args:
-            page: Instancia global de ``ft.Page``.
-
-        Returns:
-            ``ft.Container`` con scroll y todos los gráficos.
-        """
-        fresh = AnalyticsPage(page)
-        return ft.Container(
-            content=ft.Column(
-                controls=fresh.controls,
-                scroll=ft.ScrollMode.AUTO,
-                spacing=16,
-                expand=True,
+    def _build_controls(self, page: ft.Page) -> list:
+        """Construye la lista de controles inicial (cabecera + contenedor de gráficos)."""
+        return [
+            ft.Row(
+                controls=[
+                    ft.Text(ANALYTICS_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Row(
+                        controls=[
+                            ft.IconButton(
+                                icon=ft.Icons.TABLE_CHART,
+                                tooltip=ANALYTICS_TOOLTIP_DATA,
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/data")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.RECEIPT_LONG,
+                                tooltip="Pedidos por estado",
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/orders")
+                                ),
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.DASHBOARD,
+                                tooltip="Dashboard",
+                                on_click=lambda _: asyncio.create_task(
+                                    page.push_route("/dashboard")
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        tight=True,
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=20,
-            expand=True,
-        )
+            self._build_charts_container(),
+        ]
 
     # ------------------------------------------------------------------
     # Construcción de UI
@@ -145,12 +145,18 @@ class AnalyticsPage(ft.View):
 
     def _build_charts_container(self) -> ft.Column:
         """
-        Inicializa el contenedor de gráficos vacío.
+        Inicializa el contenedor de gráficos con indicador de carga.
 
         Returns:
             ``ft.Column`` donde se insertan los gráficos dinámicamente.
         """
         self.charts_column = ft.Column(
+            controls=[
+                ft.Row(
+                    controls=[ft.ProgressRing(), ft.Text("Cargando gráficos…")],
+                    spacing=12,
+                )
+            ],
             spacing=30,
             expand=True,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -188,7 +194,7 @@ class AnalyticsPage(ft.View):
 
     async def _deferred_load(self) -> None:
         """
-        Espera a que la vista esté montada y carga los datos sin bloquear la UI.
+        Espera un ciclo de eventos y carga los datos sin bloquear la UI.
 
         Todas las llamadas a la API se ejecutan en threads separados con
         ``asyncio.to_thread`` para no congelar el hilo principal de Flet.
@@ -198,7 +204,7 @@ class AnalyticsPage(ft.View):
             notify_error(self._pg, ERROR_NO_CONNECTION)
             return
 
-        # Lazy imports — pueden no estar disponibles en Android
+        # Lazy imports — pueden no estar disponibles en Android sin pandas
         try:
             import pandas as pd
             import flet_charts as ftc
@@ -206,14 +212,14 @@ class AnalyticsPage(ft.View):
             self._pd = pd
             self._ftc = ftc
         except ImportError as e:
-            self.charts_column.controls.append(
+            self.charts_column.controls = [
                 ft.Text(
                     f"Los gráficos de análisis no están disponibles en esta versión móvil.\n({e})",
                     color=ft.Colors.ORANGE_700,
                     text_align=ft.TextAlign.CENTER,
                 )
-            )
-            self.update()
+            ]
+            self._pg.update()
             return
 
         try:
@@ -233,10 +239,10 @@ class AnalyticsPage(ft.View):
             )
 
             if not orders:
-                self.charts_column.controls.append(
+                self.charts_column.controls = [
                     ft.Text("Sin pedidos en los últimos 30 días.", color=ft.Colors.GREY_500)
-                )
-                self.update()
+                ]
+                self._pg.update()
                 return
 
             df = pd.DataFrame(orders)
@@ -247,12 +253,14 @@ class AnalyticsPage(ft.View):
                 p["id"]: [c["name"] for c in p.get("categories", [])] for p in products
             }
 
+            # Limpiar el indicador de carga y añadir los gráficos
+            self.charts_column.controls = []
             self._build_revenue_chart(df)
             self._build_orders_line_chart(df)
             self._build_status_pie_chart(df)
             self._build_category_chart(orders, category_map)
 
-            self.update()
+            self._pg.update()
 
         except Exception as exc:
             notify_error(self._pg, str(exc))
@@ -504,167 +512,4 @@ class AnalyticsPage(ft.View):
             )
 
         chart = ft.Column(controls=rows, spacing=14, expand=True)
-
         self.charts_column.controls.append(self._card(ANALYTICS_CHART_CATEGORIES, chart))
-
-
-def _build_android_analytics(page: ft.Page) -> None:
-    """Página de analíticas para Android — Container+Column fresh."""
-    import asyncio
-    from datetime import datetime
-    from collections import Counter
-    from services.app_state import AppState
-    from i18n.es import ANALYTICS_TITLE, DASHBOARD_CURRENCY
-
-    state = AppState.from_page(page)
-    navigate = page.data.get("navigate") if page.data else None
-
-    status_text = ft.Text("Calculando analíticas...", color=ft.Colors.BLUE_600)
-    summary_col = ft.Column([], spacing=6)
-    daily_col = ft.Column([], spacing=4)
-    status_col = ft.Column([], spacing=4)
-    top_products_col = ft.Column([], spacing=4)
-    chart_container = ft.Column([], spacing=4)  # gráfico de barras si flet-charts funciona
-
-    async def load_data():
-        try:
-            svc = state.service
-            orders = await asyncio.to_thread(svc.get_orders, per_page=100)
-            now = datetime.now()
-            month_orders = [o for o in orders
-                           if (now - datetime.fromisoformat(o["date_created"][:19])).days <= 30]
-
-            total_rev = sum(float(o.get("total", 0)) for o in month_orders)
-            n = len(month_orders)
-            avg = total_rev / n if n > 0 else 0
-
-            summary_col.controls = [
-                ft.Text("Últimos 30 días", size=16, weight=ft.FontWeight.W_600),
-                ft.Text(f"Ingresos totales: {DASHBOARD_CURRENCY}{total_rev:.2f}", size=15),
-                ft.Text(f"Número de pedidos: {n}", size=15),
-                ft.Text(f"Ticket medio: {DASHBOARD_CURRENCY}{avg:.2f}", size=15),
-            ]
-
-            # Por estado
-            statuses = Counter(o.get("status", "?") for o in month_orders)
-            status_col.controls = [ft.Text("Por estado:", size=15, weight=ft.FontWeight.W_600)]
-            for s, cnt in statuses.most_common():
-                pct = cnt / n * 100 if n > 0 else 0
-                status_col.controls.append(ft.Text(f"  {s}: {cnt} ({pct:.0f}%)", size=13))
-
-            # Ingresos por día (últimos 7 días)
-            daily_rev: dict = {}
-            for o in month_orders:
-                day = o.get("date_created", "")[:10]
-                daily_rev[day] = daily_rev.get(day, 0) + float(o.get("total", 0))
-            daily_col.controls = [ft.Text("Ingresos por día (últimos 7):", size=15, weight=ft.FontWeight.W_600)]
-            for day in sorted(daily_rev)[-7:]:
-                daily_col.controls.append(ft.Text(f"  {day}: {DASHBOARD_CURRENCY}{daily_rev[day]:.2f}", size=13))
-
-            # Top productos
-            product_counts: Counter = Counter()
-            for o in month_orders:
-                for item in o.get("line_items", []):
-                    product_counts[item.get("name", "?")] += item.get("quantity", 1)
-            top_products_col.controls = [ft.Text("Top productos (30 días):", size=15, weight=ft.FontWeight.W_600)]
-            for name, qty in product_counts.most_common(5):
-                top_products_col.controls.append(ft.Text(f"  {name}: {qty} uds", size=13))
-
-            # Test gráfico de barras con flet-charts
-            try:
-                import flet_charts as ftc
-                bar_groups = []
-                days_sorted = sorted(daily_rev)[-7:]
-                max_val = max(daily_rev[d] for d in days_sorted) if days_sorted else 1
-                for i, day in enumerate(days_sorted):
-                    val = daily_rev[day]
-                    bar_groups.append(ftc.BarChartGroup(
-                        x=i,
-                        rods=[ftc.BarChartRod(
-                            from_y=0,
-                            to_y=val,
-                            color=ft.Colors.INDIGO_400,
-                            width=20,
-                            tooltip=ftc.BarChartRodTooltip(
-                                text=f"{val:.0f}€",
-                                text_style=ft.TextStyle(
-                                    color=ft.Colors.WHITE,
-                                    weight=ft.FontWeight.BOLD,
-                                    size=12,
-                                ),
-                            ),
-                        )],
-                    ))
-                # Etiquetas eje X: día/mes abreviado
-                bottom_labels = [
-                    ftc.ChartAxisLabel(
-                        value=i,
-                        label=ft.Text(
-                            datetime.strptime(day, "%Y-%m-%d").strftime("%d/%m"),
-                            size=10,
-                            color=ft.Colors.BLACK,
-                        ),
-                    )
-                    for i, day in enumerate(days_sorted)
-                ]
-                chart_container.controls = [
-                    ft.Text("Ingresos últimos 7 días:", size=15, weight=ft.FontWeight.W_600),
-                    ftc.BarChart(
-                        groups=bar_groups,
-                        max_y=max_val * 1.2,
-                        height=220,
-                        expand=True,
-                        bgcolor=ft.Colors.WHITE,
-                        border=ft.Border.all(1, ft.Colors.GREY_300),
-                        tooltip=ftc.BarChartTooltip(
-                            bgcolor=ft.Colors.INDIGO_700,
-                            border_radius=6,
-                        ),
-                        bottom_axis=ftc.ChartAxis(
-                            labels=bottom_labels,
-                            label_size=30,
-                        ),
-                        left_axis=ftc.ChartAxis(
-                            show_labels=True,
-                            label_size=45,
-                        ),
-                    ),
-                ]
-            except Exception as chart_ex:
-                chart_container.controls = [ft.Text(f"Gráfico no disponible: {chart_ex}", size=12, color=ft.Colors.GREY_500)]
-
-            status_text.value = ""
-            page.update()
-        except Exception as ex:
-            status_text.value = f"Error: {ex}"
-            page.update()
-
-    async def go_back(e):
-        if navigate:
-            await navigate("/dashboard")
-
-    page.add(ft.Container(
-        content=ft.Column(
-            controls=[
-                ft.Text(ANALYTICS_TITLE, size=28, weight=ft.FontWeight.BOLD),
-                ft.TextButton("← Dashboard", on_click=go_back),
-                ft.Divider(),
-                status_text,
-                summary_col,
-                ft.Divider(),
-                chart_container,
-                ft.Divider(),
-                status_col,
-                ft.Divider(),
-                daily_col,
-                ft.Divider(),
-                top_products_col,
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            spacing=8,
-        ),
-        padding=20,
-        expand=True,
-    ))
-
-    asyncio.create_task(load_data())

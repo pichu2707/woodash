@@ -4,12 +4,17 @@ Módulo principal de WooDash.
 Punto de entrada de la aplicación. Carga las variables de entorno,
 configura la página raíz de Flet y arranca el router.
 
-Sistema de routing unificado
------------------------------
-Todas las páginas exponen ``build_content(page)`` que devuelve un
-``ft.Container`` fresh con todos los controles. ``main.py`` usa ese
-método tanto en web/desktop como en Android APK, eliminando el doble
-sistema de routing que existía anteriormente.
+Routing unificado
+-----------------
+Todas las páginas exponen ``render(page)`` que construye los controles
+directamente sobre ``page`` con ``page.controls.clear()`` + ``page.add()``.
+Este patrón funciona en web, desktop y Android APK sin duplicar código.
+
+La causa del cambio: ``ft.View`` en Flet 0.85.1 registra sus controles
+internamente al instanciarse. Si se intenta moverlos a ``page`` (fuera
+del sistema ``page.views``), Flet los ignora silenciosamente y renderiza
+una pantalla gris. La solución es no heredar de ``ft.View`` y construir
+los controles directamente sobre ``page``.
 
 Modo demo
 ---------
@@ -27,17 +32,12 @@ import os
 # Detectar si estamos en Android (serious_python embebido)
 _IS_ANDROID = hasattr(sys, 'getandroidapilevel') or os.environ.get('ANDROID_ROOT') is not None
 
-# Configurar logging a ARCHIVO en Android (logcat no captura stderr de Python)
 import logging
 if _IS_ANDROID:
-    # En Android, serious_python ejecuta la app con cwd en el directorio privado
-    # de la app (/data/user/0/<package>/files/), que sí tiene permisos de escritura.
-    _app_files_dir = os.getcwd()
-    _log_path = os.path.join(_app_files_dir, 'woodash.log')
     logging.basicConfig(
         level=logging.DEBUG,
         format='%(asctime)s [WOODASH] %(message)s',
-        handlers=[logging.FileHandler(_log_path, mode='w')]
+        handlers=[logging.StreamHandler(sys.stderr)]
     )
 else:
     logging.basicConfig(
@@ -79,7 +79,10 @@ _DEMO_MODE = os.getenv("WOODASH_DEMO", "").lower() in ("true", "1", "yes")
 async def main(page: ft.Page) -> None:
     log.info(f"main() called platform={page.platform}")
 
-    # --- Restaurar sesión desde preferencias persistentes ---
+    # Fondo blanco fijo para evitar el gris por defecto
+    page.bgcolor = ft.Colors.WHITE
+
+    # Restaurar sesión desde preferencias persistentes
     if not _DEMO_MODE:
         await AppState.restore_from_preferences(page)
         log.info("session restored from preferences")
@@ -88,11 +91,12 @@ async def main(page: ft.Page) -> None:
         AppState.activate_demo(page)
         log.info("demo mode activated")
 
-    # FilePicker solo en no-mobile (no disponible en viewer móvil)
+    # FilePicker en Flet 0.85.1 hereda de Service — se registra en page.services
+    # Solo disponible en desktop/web — no en el viewer móvil
     _file_picker: ft.FilePicker | None = None
     if not page.platform.is_mobile():
         _file_picker = ft.FilePicker()
-        page.overlay.append(_file_picker)
+        page.services.append(_file_picker)
 
     _demo_landed = False
 
@@ -104,20 +108,6 @@ async def main(page: ft.Page) -> None:
         if _DEMO_MODE and not _demo_landed:
             _demo_landed = True
             page.route = "/dashboard"
-
-        # Construir la vista según la ruta
-        if page.route == "/":
-            view = LoginPage(page)
-        elif page.route == "/dashboard":
-            view = DashboardPage(page)
-        elif page.route == "/data":
-            view = DataPage(page, file_picker=_file_picker)
-        elif page.route == "/analytics":
-            view = AnalyticsPage(page)
-        elif page.route == "/orders":
-            view = OrdersPage(page)
-        else:
-            view = LoginPage(page)
 
         # Banner de demo visible en todas las vistas
         demo_banner = (
@@ -136,17 +126,28 @@ async def main(page: ft.Page) -> None:
             else None
         )
 
-        # Sistema de routing unificado:
-        # build_content() devuelve un Container fresh que funciona en Android APK
-        # y en web/desktop sin duplicar código.
-        page.controls.clear()
-        content = view.build_content(page)
+        # Cada página hace page.controls.clear() + page.add() internamente.
+        # El banner de demo se inyecta DESPUÉS del render() de la página,
+        # insertándolo al inicio de page.controls sin limpiar lo que ya hay.
+        if page.route == "/":
+            LoginPage().render(page)
+        elif page.route == "/dashboard":
+            DashboardPage().render(page)
+        elif page.route == "/data":
+            DataPage(file_picker=_file_picker).render(page)
+        elif page.route == "/analytics":
+            AnalyticsPage().render(page)
+        elif page.route == "/orders":
+            OrdersPage().render(page)
+        else:
+            LoginPage().render(page)
 
+        # Insertar el banner de demo al inicio, tras el render de la página
         if demo_banner:
-            page.add(demo_banner)
+            page.controls.insert(0, demo_banner)
+            page.update()
 
-        page.add(content)
-        log.info(f"view rendered: {type(view).__name__}")
+        log.info(f"view rendered: route={page.route}")
 
     async def route_change(e: ft.RouteChangeEvent) -> None:
         await _load_route()
