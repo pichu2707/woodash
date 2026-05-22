@@ -1,7 +1,7 @@
 # ROADMAP — WooDash
 
 > **Hoja de ruta técnica del proyecto**  
-> Última actualización: 2026-05-22 (comparativas PoP en Dashboard — 3.13.1 y 3.13.3 completados)  
+> Última actualización: 2026-05-22 (QR WooCommerce en login — 3.11.3 y 3.11.4 completados)  
 > Estado: En desarrollo activo
 
 ---
@@ -222,14 +222,14 @@
 
 #### Flujo secundario — portapapeles _(implementable hoy)_
 
-- [ ] **3.11.3** Parser del formato `ck_...|cs_...` en `services/link_parser.py`
-  - Detectar si el texto pegado es formato QR WooCommerce (`ck_...|cs_...`) o link `woodash://connect?...`
-  - Extraer Consumer Key y Consumer Secret del texto
-- [ ] **3.11.4** Botón "Pegar QR" en la pantalla de login
+- [x] **3.11.3** Parser del formato `ck_...|cs_...` en `services/link_parser.py`
+  - `parse_qr_text(raw)` extrae Consumer Key y Consumer Secret del texto QR
+  - Validación de formato `ck_` / `cs_` con mensajes de error claros
+- [x] **3.11.4** Campo "QR de WooCommerce" en la pantalla de login
   - El usuario escanea el QR con la cámara nativa del móvil (Google Lens, app de cámara)
-  - El SO copia el texto al portapapeles automáticamente
-  - Pulsa "Pegar QR" en WooDash → `page.get_clipboard()` → parsea → conecta
-  - La URL de la tienda debe estar escrita previamente en el campo URL
+  - Pega el texto `ck_...|cs_...` en el campo QR junto con la URL de la tienda
+  - Sección de "Conexión rápida por link" (woodash://) eliminada — nadie la usaba
+  - Sección de "Compartir link" eliminada — dependía del formato anterior
 
 ---
 

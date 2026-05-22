@@ -125,6 +125,15 @@ if ($apk) {
     Write-Host ""
     Write-Host "Construyendo APK (pruebas manuales)..." -ForegroundColor Green
 
+    # Hacer backup del APK anterior antes de sobreescribir
+    $previousApk = Join-Path $PSScriptRoot "build\apk\woodash-release.apk"
+    if (Test-Path $previousApk) {
+        $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+        $backupApk = Join-Path $PSScriptRoot "build\apk\woodash-release_$timestamp.apk"
+        Copy-Item $previousApk $backupApk -Force
+        Write-Host "Backup del APK anterior: build\apk\woodash-release_$timestamp.apk" -ForegroundColor DarkGray
+    }
+
     # Compilar .pyc antes del build para que flet los empaquete
     Write-Host "Compilando .pyc..." -ForegroundColor Cyan
     uv run python -m compileall -b main.py pages/ services/ i18n/

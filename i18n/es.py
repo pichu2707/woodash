@@ -36,22 +36,17 @@ LOGIN_SUCCESS = "¡Conexión exitosa!"
 LOGIN_ERROR_EMPTY = "Por favor, completa todos los campos."
 LOGIN_ERROR_CONNECTION = "No se pudo conectar. Comprueba la URL y las credenciales."
 
-# -- Conexión rápida por link --------------------------------------------------
-LOGIN_LINK_SECTION_TITLE = "Conexión rápida"
-LOGIN_LINK_SECTION_SUBTITLE = "Pega el link que te generó WordPress o que recibiste por correo."
-LOGIN_LINK_FIELD_HINT = "woodash://connect?url=...&key=...&secret=..."
-LOGIN_LINK_BUTTON = "Conectar con link"
-LOGIN_LINK_SUCCESS = "Link válido. Conectando…"
-LOGIN_LINK_ERROR_FORMAT = "El link no tiene el formato correcto."
-LOGIN_LINK_ERROR_EMPTY = "Pega el link antes de continuar."
+# -- Conexión rápida por QR de WooCommerce ------------------------------------
+LOGIN_QR_SECTION_TITLE = "Conexión rápida con QR"
+LOGIN_QR_SECTION_SUBTITLE = "Escanea el QR de WooCommerce con la cámara del móvil, cópialo al portapapeles y pégalo aquí."
+LOGIN_QR_FIELD_HINT = "ck_...|cs_..."
+LOGIN_QR_FIELD_LABEL = "QR de WooCommerce"
+LOGIN_QR_BUTTON = "Conectar con QR"
+LOGIN_QR_ERROR_EMPTY = "Introduce la URL de la tienda y pega el QR antes de continuar."
+LOGIN_QR_ERROR_FORMAT = "El QR no tiene el formato correcto."
+LOGIN_QR_SUCCESS = "QR válido. Conectando…"
 
-LOGIN_DIVIDER_MANUAL = "o introduce los datos manualmente"
-
-# -- Compartir link (para mostrar el link propio) -----------------------------
-LOGIN_SHARE_TITLE = "Compartir conexión"
-LOGIN_SHARE_SUBTITLE = "Copia este link para conectar otro dispositivo."
-LOGIN_SHARE_COPY_BUTTON = "Copiar link"
-LOGIN_SHARE_COPIED = "Link copiado al portapapeles."
+LOGIN_DIVIDER_MANUAL = "o introduce las claves manualmente"
 
 # =============================================================================
 # DataPage  (/data)

@@ -163,6 +163,54 @@ def parse_connection_link(raw: str) -> ParsedLink:
     )
 
 
+def parse_qr_text(raw: str) -> WooCredentials:
+    """
+    Parsea el texto del QR de WooCommerce con formato ``ck_...|cs_...``.
+
+    WooCommerce genera un QR cuyo contenido es simplemente la Consumer Key
+    y el Consumer Secret separados por ``|``, sin URL ni scheme adicional.
+
+    Args:
+        raw: Texto pegado por el usuario. Se limpia automáticamente.
+
+    Returns:
+        ``WooCredentials`` con ``consumer_key`` y ``consumer_secret`` rellenos.
+        La URL se deja vacía — el usuario la introduce por separado.
+
+    Raises:
+        LinkParseError: Si el texto no contiene ``|``, o las partes no tienen
+            el formato ``ck_...`` y ``cs_...`` esperado.
+
+    Examples:
+        >>> creds = parse_qr_text("ck_171288d2e854|cs_cf359ff02f48")
+        >>> creds.consumer_key
+        'ck_171288d2e854'
+    """
+    text = raw.strip()
+    if not text:
+        raise LinkParseError("El texto está vacío.")
+
+    if "|" not in text:
+        raise LinkParseError(
+            "Formato de QR no reconocido. Se esperaba «ck_...|cs_...»."
+        )
+
+    parts = text.split("|", maxsplit=1)
+    key = parts[0].strip()
+    secret = parts[1].strip()
+
+    if not key.startswith("ck_"):
+        raise LinkParseError(
+            f"La Consumer Key debe empezar por «ck_». Recibido: «{key[:20]}»"
+        )
+    if not secret.startswith("cs_"):
+        raise LinkParseError(
+            f"El Consumer Secret debe empezar por «cs_». Recibido: «{secret[:20]}»"
+        )
+
+    return WooCredentials(url="", consumer_key=key, consumer_secret=secret)
+
+
 def build_connection_link(credentials: WooCredentials) -> str:
     """
     Genera un link de conexión rápida a partir de unas credenciales.
