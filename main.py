@@ -106,6 +106,7 @@ try:
     from pages.help_page import HelpPage
     from pages.login_page import LoginPage
     from pages.orders_page import OrdersPage
+    from pages.setup_page import SetupPage
     from services.app_state import AppState
     log.info("ALL IMPORTS OK")
 
@@ -185,6 +186,8 @@ async def main(page: ft.Page) -> None:
             OrdersPage().render(page)
         elif page.route == "/help":
             HelpPage().render(page)
+        elif page.route == "/setup":
+            SetupPage().render(page)
         else:
             LoginPage().render(page)
 

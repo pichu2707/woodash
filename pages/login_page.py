@@ -44,6 +44,7 @@ from i18n.es import (
     LOGIN_TOOLTIP_CONNECT_MANUAL,
     LOGIN_TOOLTIP_CONNECT_QR,
     LOGIN_URL_INVALID,
+    SETUP_BUTTON_GO_LOGIN,
 )
 from services.app_state import AppState
 from services.link_parser import LinkParseError, parse_qr_text
@@ -103,6 +104,15 @@ class LoginPage:
             ),
             ft.Text(LOGIN_TITLE, size=24, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER),
             ft.Text(LOGIN_SUBTITLE, size=13, color=ft.Colors.GREY_500, text_align=ft.TextAlign.CENTER),
+            ft.Container(
+                content=ft.TextButton(
+                    "¿Cómo obtener las claves API?",
+                    icon=ft.Icons.HELP_OUTLINE,
+                    on_click=lambda _: asyncio.create_task(page.push_route("/setup")),
+                    style=ft.ButtonStyle(color=ft.Colors.BLUE_600),
+                ),
+                alignment=ft.alignment.center,
+            ),
             self._build_qr_connect(page),
             self._build_divider(),
             self._build_manual_form(page),

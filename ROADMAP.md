@@ -149,8 +149,12 @@
 
 ---
 
-- [ ] **3.10** Creación de explicación de como funciona la APP
-  - Hay que poner en cada punto donde sacar los datos que necesita o como hacer esas conexiones para que sea más fácil al usuario.
+- [x] **3.10** Guía de conexión y explicación de la APP
+  - Nueva página `/setup` — guía visual paso a paso para obtener las claves API de WooCommerce
+  - 5 pasos numerados con icono y color: WordPress → Ajustes → Crear clave → Guardar QR → Conectar
+  - Nota de aviso sobre guardar las claves en lugar seguro
+  - Accesible sin login desde botón «¿Cómo obtener las claves API?» en la pantalla de conexión
+  - Sección de ayuda en `/help` actualizada para referenciar la guía
 
 - [x] **3.11** Errores con mensajes comprensibles para el usuario.
   - `friendly_error(exc)` en `ui_helpers.py` traduce excepciones técnicas a español claro

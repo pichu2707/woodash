@@ -260,17 +260,72 @@ HELP_SECTION_ANALYTICS_BODY = (
 HELP_SECTION_CONNECTION = "Conexión con WooCommerce"
 HELP_SECTION_CONNECTION_BODY = (
     "Para conectar WooDash necesitas tres datos de tu tienda:\n\n"
-    "1. URL de la tienda — la dirección web, "
-    "por ejemplo: https://mitienda.com\n\n"
-    "2. Consumer Key y Consumer Secret — se generan en WordPress:\n"
-    "   WooCommerce → Ajustes → Avanzado → API REST → Añadir clave\n"
-    "   Permisos recomendados: Solo lectura\n\n"
-    "Si tienes el QR de WooCommerce, escanéalo con la cámara del móvil, "
-    "copia el texto al portapapeles y pégalo en el campo QR de la pantalla "
-    "de conexión."
+    "1. URL de la tienda — por ejemplo: https://mitienda.com\n\n"
+    "2. Consumer Key y Consumer Secret — se generan en:\n"
+    "   WooCommerce → Ajustes → Avanzado → API REST → Añadir clave\n\n"
+    "Si tienes el QR de WooCommerce, escanéalo con la cámara del móvil "
+    "y pega el texto en el campo QR.\n\n"
+    "Pulsa «¿Cómo obtener las claves API?» en la pantalla de inicio "
+    "para ver la guía paso a paso."
 )
 
 HELP_TOOLTIP = "Ayuda y guía de uso"
+
+# =============================================================================
+# SetupPage  (/setup) — guía visual de conexión
+# =============================================================================
+
+SETUP_TITLE = "Cómo conectar WooDash"
+SETUP_SUBTITLE = "Sigue estos pasos para conectar tu tienda WooCommerce"
+SETUP_TOOLTIP_BACK = "Volver al inicio"
+SETUP_BUTTON_GO_LOGIN = "Ir a conectar"
+
+SETUP_STEP1_TITLE = "Entra en tu WordPress"
+SETUP_STEP1_BODY = (
+    "Abre el panel de administración de tu tienda WordPress.\n"
+    "Normalmente la dirección es:\n"
+    "https://tutienda.com/wp-admin"
+)
+
+SETUP_STEP2_TITLE = "Ve a la configuración de WooCommerce"
+SETUP_STEP2_BODY = (
+    "En el menú lateral busca:\n"
+    "WooCommerce → Ajustes → Avanzado → API REST"
+)
+
+SETUP_STEP3_TITLE = "Crea una clave API"
+SETUP_STEP3_BODY = (
+    "Pulsa en «Añadir clave».\n\n"
+    "Rellena los campos:\n"
+    "• Descripción: WooDash (o el nombre que quieras)\n"
+    "• Usuario: tu usuario administrador\n"
+    "• Permisos: Lectura\n\n"
+    "Pulsa «Generar clave API»."
+)
+
+SETUP_STEP4_TITLE = "Guarda las claves"
+SETUP_STEP4_BODY = (
+    "WooCommerce te mostrará dos claves:\n\n"
+    "• Consumer Key — empieza por ck_...\n"
+    "• Consumer Secret — empieza por cs_...\n\n"
+    "También verás un código QR. Puedes escanearlo con la "
+    "cámara del móvil y pegar el texto directamente en WooDash."
+)
+
+SETUP_STEP5_TITLE = "Conecta en WooDash"
+SETUP_STEP5_BODY = (
+    "Vuelve a WooDash e introduce:\n\n"
+    "• URL de la tienda: https://tutienda.com\n"
+    "• Pega el QR en el campo «QR de WooCommerce»\n\n"
+    "O si prefieres introducirlo manualmente, usa los campos "
+    "«API Key» y «API Secret» de la sección inferior."
+)
+
+SETUP_NOTE_TITLE = "Importante"
+SETUP_NOTE_BODY = (
+    "Guarda las claves en un lugar seguro. WooCommerce solo "
+    "las muestra una vez. Si las pierdes tendrás que generar unas nuevas."
+)
 
 # =============================================================================
 # AppDrawer — menú lateral de navegación
