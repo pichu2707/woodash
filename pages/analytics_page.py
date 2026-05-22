@@ -42,7 +42,7 @@ from i18n.es import (
     ERROR_NO_CONNECTION,
 )
 from services.app_state import AppState
-from services.ui_helpers import notify_error, require_auth
+from services.ui_helpers import friendly_error, notify_error, require_auth
 
 # Paleta de colores para los gráficos
 _COLORS = [
@@ -248,7 +248,7 @@ class AnalyticsPage:
             self._pg.update()
 
         except Exception as exc:
-            notify_error(self._pg, str(exc))
+            notify_error(self._pg, friendly_error(exc))
 
     # ------------------------------------------------------------------
     # Gráficos nativos con flet-charts

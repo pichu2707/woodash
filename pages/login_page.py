@@ -47,7 +47,7 @@ from i18n.es import (
 )
 from services.app_state import AppState
 from services.link_parser import LinkParseError, parse_qr_text
-from services.ui_helpers import notify_error, notify_success
+from services.ui_helpers import friendly_error, notify_error, notify_success
 from services.woocommerce_service import WooCommerceService, WooConnectionError, WooCredentials
 
 _PREFS_KEY_URL = "last_wc_url"
@@ -357,8 +357,8 @@ class LoginPage:
             await self._pg.push_route("/dashboard")
 
         except WooConnectionError as exc:
-            notify_error(self._pg, f"{LOGIN_ERROR_CONNECTION}\n{exc}")
+            notify_error(self._pg, friendly_error(exc))
         except Exception as exc:
-            notify_error(self._pg, str(exc))
+            notify_error(self._pg, friendly_error(exc))
         finally:
             self._set_loading(False)

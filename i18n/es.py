@@ -296,4 +296,14 @@ DRAWER_TOOLTIP_OPEN = "Menú de navegación"
 
 ERROR_NO_CONNECTION = "Sin conexión con WooCommerce. Vuelve a iniciar sesión."
 ERROR_NETWORK = "Error de red. Comprueba tu conexión a internet."
-ERROR_GENERIC = "Ha ocurrido un error inesperado."
+ERROR_GENERIC = "Ha ocurrido un error inesperado. Inténtalo de nuevo."
+
+# Errores de conexión amigables
+ERROR_FRIENDLY_NO_INTERNET = "Sin conexión a internet. Comprueba tu WiFi o datos móviles."
+ERROR_FRIENDLY_TIMEOUT = "La tienda tarda demasiado en responder. Inténtalo de nuevo."
+ERROR_FRIENDLY_SSL = "Error de seguridad con la tienda. Comprueba que la URL empieza por https://"
+ERROR_FRIENDLY_WRONG_CREDENTIALS = "Usuario o contraseña incorrectos. Revisa la Consumer Key y el Consumer Secret en WooCommerce."
+ERROR_FRIENDLY_NOT_FOUND = "No se encontró la tienda. Comprueba que la URL es correcta."
+ERROR_FRIENDLY_SERVER = "La tienda ha devuelto un error. Puede estar en mantenimiento."
+ERROR_FRIENDLY_FORBIDDEN = "Sin permisos. Asegúrate de que las claves API tienen permiso de lectura."
+ERROR_FRIENDLY_PARSE = "La tienda ha devuelto una respuesta inesperada. Comprueba que es una tienda WooCommerce."

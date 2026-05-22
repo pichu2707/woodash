@@ -48,7 +48,7 @@ from i18n.es import (
     DASHBOARD_VS_YESTERDAY,
 )
 from services.app_state import AppState
-from services.ui_helpers import notify_error, require_auth
+from services.ui_helpers import friendly_error, notify_error, require_auth
 
 
 class DashboardPage:
@@ -305,8 +305,8 @@ class DashboardPage:
             tb = traceback.format_exc()
             log.error(f"DashboardPage._deferred_load EXCEPTION: {type(exc).__name__}: {exc}")
             log.error(f"TRACEBACK:\n{tb}")
-            notify_error(self._pg, str(exc))
-            self._body.controls = [ft.Text(str(exc), color=ft.Colors.RED_400)]
+            notify_error(self._pg, friendly_error(exc))
+            self._body.controls = [ft.Text(friendly_error(exc), color=ft.Colors.RED_400)]
             self._pg.update()
 
     def _total(self, orders: list[dict]) -> float:

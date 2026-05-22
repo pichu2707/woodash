@@ -152,8 +152,10 @@
 - [ ] **3.10** Creación de explicación de como funciona la APP
   - Hay que poner en cada punto donde sacar los datos que necesita o como hacer esas conexiones para que sea más fácil al usuario.
 
-- [ ] **3.11** Creación de expliación de errores más entendibles.
-  - Cuando sale un error el usuario no sabe que marca ese error por tener palabras o nombres tan técnicos, hay que facilitar la comprensión al usuario.
+- [x] **3.11** Errores con mensajes comprensibles para el usuario.
+  - `friendly_error(exc)` en `ui_helpers.py` traduce excepciones técnicas a español claro
+  - Cubre: sin internet, timeout, SSL, 401, 403, 404, 5xx, JSON parse error
+  - Aplicado en todas las páginas: dashboard, analytics, productos, pedidos, login
 
 ---
 

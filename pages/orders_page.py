@@ -55,7 +55,7 @@ from i18n.es import (
     ORDERS_TOOLTIP_PREV_PAGE,
 )
 from services.app_state import AppState
-from services.ui_helpers import notify_error, require_auth
+from services.ui_helpers import friendly_error, notify_error, require_auth
 
 # Mapa estado WooCommerce → etiqueta legible + color
 _STATUS_META: dict[str, tuple[str, str]] = {
@@ -219,7 +219,7 @@ class OrdersPage:
             self._render()
 
         except Exception as exc:
-            notify_error(self._pg, str(exc))
+            notify_error(self._pg, friendly_error(exc))
 
     # ------------------------------------------------------------------
     # Render principal

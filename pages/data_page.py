@@ -58,7 +58,7 @@ from i18n.es import (
     DATA_TOOLTIP_PREV_PAGE,
 )
 from services.app_state import AppState
-from services.ui_helpers import notify_error, notify_success, require_auth
+from services.ui_helpers import friendly_error, notify_error, notify_success, require_auth
 
 _PAGE_SIZE = 20  # productos por página
 
@@ -347,7 +347,7 @@ class DataPage:
             ] + [ft.dropdown.Option(key=str(p["id"]), text=p["name"]) for p in parents]
             self._apply_filters_and_render()
         except Exception as exc:
-            notify_error(self._pg, str(exc))
+            notify_error(self._pg, friendly_error(exc))
 
     def _on_parent_change(self, e: ft.ControlEvent) -> None:
         """
@@ -612,4 +612,4 @@ class DataPage:
                 notify_success(self._pg, DATA_EXPORT_CSV_SUCCESS)
 
         except Exception as exc:
-            notify_error(self._pg, f"{DATA_EXPORT_CSV_ERROR}\n{exc}")
+            notify_error(self._pg, f"{DATA_EXPORT_CSV_ERROR}\n{friendly_error(exc)}")

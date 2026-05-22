@@ -191,9 +191,18 @@ class WooCommerceService:
             if response.status_code != 200:
                 body = response.text[:300] if response.text else ""
                 log.error(f"connect() FAILED {response.status_code}: {body}")
-                raise WooConnectionError(
-                    f"Credenciales incorrectas o tienda inaccesible (HTTP {response.status_code})"
-                )
+                if response.status_code == 401:
+                    raise WooConnectionError("401")
+                elif response.status_code == 403:
+                    raise WooConnectionError("403")
+                elif response.status_code == 404:
+                    raise WooConnectionError("404")
+                elif response.status_code >= 500:
+                    raise WooConnectionError(str(response.status_code))
+                else:
+                    raise WooConnectionError(
+                        f"Credenciales incorrectas o tienda inaccesible (HTTP {response.status_code})"
+                    )
         except WooConnectionError:
             raise
         except Exception as exc:

@@ -14,6 +14,18 @@ import asyncio
 
 import flet as ft
 
+from i18n.es import (
+    ERROR_FRIENDLY_FORBIDDEN,
+    ERROR_FRIENDLY_NO_INTERNET,
+    ERROR_FRIENDLY_NOT_FOUND,
+    ERROR_FRIENDLY_PARSE,
+    ERROR_FRIENDLY_SERVER,
+    ERROR_FRIENDLY_SSL,
+    ERROR_FRIENDLY_TIMEOUT,
+    ERROR_FRIENDLY_WRONG_CREDENTIALS,
+    ERROR_GENERIC,
+)
+
 # Clave en page.session para el SnackBar global registrado en main.py
 _SNACK_SESSION_KEY = "_woodash_snackbar"
 
@@ -46,6 +58,59 @@ def _show(page: ft.Page, message: str, bgcolor: str, icon: str) -> None:
     snack.bgcolor = bgcolor
     snack.open = True
     page.update()
+
+
+def friendly_error(exc: Exception) -> str:
+    """
+    Traduce una excepción técnica a un mensaje comprensible para el usuario.
+
+    Detecta los tipos de error más comunes en la comunicación con WooCommerce
+    y devuelve un texto en español sin tecnicismos.
+
+    Args:
+        exc: Excepción capturada en un bloque ``except``.
+
+    Returns:
+        Mensaje de error legible para el usuario final.
+    """
+    msg = str(exc).lower()
+
+    # Sin internet / DNS
+    if any(k in msg for k in ("network is unreachable", "name or service not known",
+                               "nodename nor servname", "getaddrinfo", "nameresolution",
+                               "connectionerror", "connection error")):
+        return ERROR_FRIENDLY_NO_INTERNET
+
+    # Timeout
+    if any(k in msg for k in ("timed out", "timeout", "read timeout", "connect timeout")):
+        return ERROR_FRIENDLY_TIMEOUT
+
+    # SSL
+    if any(k in msg for k in ("ssl", "certificate", "cert verify")):
+        return ERROR_FRIENDLY_SSL
+
+    # 401 — credenciales incorrectas
+    if any(k in msg for k in ("401", "unauthorized", "invalid key", "consumer_key")):
+        return ERROR_FRIENDLY_WRONG_CREDENTIALS
+
+    # 403 — sin permisos
+    if any(k in msg for k in ("403", "forbidden")):
+        return ERROR_FRIENDLY_FORBIDDEN
+
+    # 404 — URL incorrecta
+    if any(k in msg for k in ("404", "not found")):
+        return ERROR_FRIENDLY_NOT_FOUND
+
+    # 5xx — error del servidor
+    if any(k in msg for k in ("500", "502", "503", "504", "server error", "bad gateway")):
+        return ERROR_FRIENDLY_SERVER
+
+    # JSON / parse error
+    if any(k in msg for k in ("json", "decode", "expecting value", "invalid response")):
+        return ERROR_FRIENDLY_PARSE
+
+    # Fallback — error genérico
+    return ERROR_GENERIC
 
 
 def notify_error(page: ft.Page, message: str) -> None:
