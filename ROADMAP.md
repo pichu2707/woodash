@@ -164,7 +164,7 @@
 - [ ] **3.14.1** Tooltips en todos los iconos y botones
   - Cada `IconButton` y botón de acción tendrá un `tooltip` descriptivo
   - Aplica a: Dashboard, Analytics, Pedidos, Productos, Login
-- [ ] **3.14.2** Subtítulos descriptivos en cada página
+- [x] **3.14.2** Subtítulos descriptivos en cada página
   - Texto corto debajo del título de cada vista explicando qué muestra
   - Ejemplos: "Resumen de tus ventas de hoy, esta semana y este mes"
 - [ ] **3.14.3** Pantalla de ayuda (`/help`)

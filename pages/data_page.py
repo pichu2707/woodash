@@ -47,6 +47,7 @@ from i18n.es import (
     DATA_TABLE_COL_NAME,
     DATA_TABLE_COL_PRICE,
     DATA_TABLE_COL_TYPE,
+    DATA_SUBTITLE,
     DATA_TITLE,
     DATA_TOOLTIP_ANALYTICS,
     DATA_TOOLTIP_DASHBOARD,
@@ -133,7 +134,13 @@ class DataPage:
         return [
             ft.Row(
                 controls=[
-                    ft.Text(DATA_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Column(
+                        controls=[
+                            ft.Text(DATA_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                            ft.Text(DATA_SUBTITLE, size=12, color=ft.Colors.GREY_500),
+                        ],
+                        spacing=2,
+                    ),
                     ft.Row(
                         controls=[
                             ft.IconButton(

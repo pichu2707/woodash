@@ -47,6 +47,7 @@ from i18n.es import (
     ORDERS_TABLE_COL_PRODUCTS,
     ORDERS_TABLE_COL_TOTAL,
     ORDERS_TABLE_EMPTY,
+    ORDERS_SUBTITLE,
     ORDERS_TITLE,
     ORDERS_TOOLTIP_ANALYTICS,
     ORDERS_TOOLTIP_DASHBOARD,
@@ -135,7 +136,13 @@ class OrdersPage:
         return [
             ft.Row(
                 controls=[
-                    ft.Text(ORDERS_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Column(
+                        controls=[
+                            ft.Text(ORDERS_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                            ft.Text(ORDERS_SUBTITLE, size=12, color=ft.Colors.GREY_500),
+                        ],
+                        spacing=2,
+                    ),
                     ft.Row(
                         controls=[
                             ft.IconButton(

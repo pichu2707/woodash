@@ -35,6 +35,7 @@ from i18n.es import (
     ANALYTICS_CHART_DAILY,
     ANALYTICS_CHART_PRICES,
     ANALYTICS_CHART_TYPES,
+    ANALYTICS_SUBTITLE,
     ANALYTICS_TITLE,
     ANALYTICS_TOOLTIP_DASHBOARD,
     ANALYTICS_TOOLTIP_DATA,
@@ -106,7 +107,13 @@ class AnalyticsPage:
         return [
             ft.Row(
                 controls=[
-                    ft.Text(ANALYTICS_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Column(
+                        controls=[
+                            ft.Text(ANALYTICS_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                            ft.Text(ANALYTICS_SUBTITLE, size=12, color=ft.Colors.GREY_500),
+                        ],
+                        spacing=2,
+                    ),
                     ft.Row(
                         controls=[
                             ft.IconButton(

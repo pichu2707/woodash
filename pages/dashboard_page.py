@@ -38,6 +38,7 @@ from i18n.es import (
     DASHBOARD_LOADING,
     DASHBOARD_NO_SALES,
     DASHBOARD_ORDERS_BY_STATUS,
+    DASHBOARD_SUBTITLE,
     DASHBOARD_TITLE,
     DASHBOARD_TOOLTIP_ANALYTICS,
     DASHBOARD_TOOLTIP_DATA,
@@ -103,7 +104,13 @@ class DashboardPage:
         return [
             ft.Row(
                 controls=[
-                    ft.Text(DASHBOARD_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                    ft.Column(
+                        controls=[
+                            ft.Text(DASHBOARD_TITLE, size=20, weight=ft.FontWeight.BOLD),
+                            ft.Text(DASHBOARD_SUBTITLE, size=12, color=ft.Colors.GREY_500),
+                        ],
+                        spacing=2,
+                    ),
                     ft.Row(
                         controls=[
                             ft.IconButton(

@@ -28,6 +28,7 @@ DEMO_BANNER = "MODO DEMO — datos ficticios, sin conexión real"
 # =============================================================================
 
 LOGIN_TITLE = "Conexión WooCommerce"
+LOGIN_SUBTITLE = "Conecta con tu tienda introduciendo la URL y las claves de la API REST"
 LOGIN_FIELD_URL = "URL de la tienda"
 LOGIN_FIELD_KEY = "API Key"
 LOGIN_FIELD_SECRET = "API Secret"
@@ -55,6 +56,7 @@ LOGIN_TOOLTIP_CONNECT_MANUAL = "Conectar con las credenciales introducidas manua
 # =============================================================================
 
 DATA_TITLE = "Datos de Productos"
+DATA_SUBTITLE = "Consulta y filtra el catálogo de productos de tu tienda"
 DATA_FILTER_DATE_LABEL = "Fechas:"
 DATA_FILTER_DATE_FROM = "Desde"
 DATA_FILTER_DATE_TO = "Hasta"
@@ -86,6 +88,7 @@ DATA_TOOLTIP_EXPORT_CSV = "Exportar productos visibles a CSV"
 # =============================================================================
 
 ANALYTICS_TITLE = "Análisis de Ventas"
+ANALYTICS_SUBTITLE = "Gráficos de ingresos, pedidos y productos de los últimos 30 días"
 ANALYTICS_TOOLTIP_DATA = "Ver tabla de productos"
 ANALYTICS_TOOLTIP_ORDERS = "Ver pedidos agrupados por estado"
 ANALYTICS_TOOLTIP_DASHBOARD = "Volver al dashboard"
@@ -115,6 +118,7 @@ DATE_PICKER_BUTTON = "Confirmar Rango"
 # =============================================================================
 
 DASHBOARD_TITLE = "Dashboard"
+DASHBOARD_SUBTITLE = "Resumen de ventas de hoy, esta semana y este mes"
 DASHBOARD_TOOLTIP_DATA = "Ver tabla de productos"
 DASHBOARD_TOOLTIP_ANALYTICS = "Ver gráficos y análisis de ventas"
 DASHBOARD_TOOLTIP_ORDERS = "Ver pedidos agrupados por estado"
@@ -152,6 +156,7 @@ LOGIN_URL_INVALID = "La URL debe empezar por https:// o http://"
 # =============================================================================
 
 ORDERS_TITLE = "Pedidos por Estado"
+ORDERS_SUBTITLE = "Analiza y filtra todos los pedidos de tu tienda agrupados por estado"
 ORDERS_TOOLTIP_DASHBOARD = "Volver al dashboard"
 ORDERS_TOOLTIP_DATA = "Ver tabla de productos"
 ORDERS_TOOLTIP_ANALYTICS = "Ver gráficos y análisis de ventas"
