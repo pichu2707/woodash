@@ -78,7 +78,7 @@ class AppMenu:
                 DRAWER_SECTION_NAV.upper(),
                 size=10,
                 weight=ft.FontWeight.W_600,
-                color=ft.Colors.GREY_500,
+                color=ft.Colors.GREY_700,
             ),
             disabled=True,
         ))
@@ -95,7 +95,7 @@ class AppMenu:
                 DRAWER_SECTION_TOOLS.upper(),
                 size=10,
                 weight=ft.FontWeight.W_600,
-                color=ft.Colors.GREY_500,
+                color=ft.Colors.GREY_700,
             ),
             disabled=True,
         ))
@@ -129,14 +129,15 @@ class AppMenu:
                 DRAWER_SECTION_SUPPORT.upper(),
                 size=10,
                 weight=ft.FontWeight.W_600,
-                color=ft.Colors.GREY_500,
+                color=ft.Colors.GREY_700,
             ),
             disabled=True,
         ))
         items.append(self._menu_item(ft.Icons.HELP_OUTLINE, DRAWER_ITEM_HELP, "/help", False))
 
         return ft.PopupMenuButton(
-            icon=ft.Icons.MENU,
+            icon=ft.Icons.MORE_VERT,
+            icon_color=ft.Colors.GREY_800,
             tooltip=DRAWER_TOOLTIP_OPEN,
             items=items,
         )

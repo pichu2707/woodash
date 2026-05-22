@@ -156,13 +156,14 @@ async def main(page: ft.Page) -> None:
         demo_banner = (
             ft.Container(
                 content=ft.Text(
-                    "⚠️  MODO DEMO — datos ficticios, sin conexión real",
-                    size=12,
+                    "DEMO — datos ficticios",
+                    size=10,
                     color=ft.Colors.WHITE,
                     text_align=ft.TextAlign.CENTER,
+                    weight=ft.FontWeight.W_600,
                 ),
                 bgcolor=ft.Colors.ORANGE_700,
-                padding=ft.Padding(left=8, top=8, right=8, bottom=8),
+                padding=ft.Padding(left=8, top=4, right=8, bottom=4),
                 expand=True,
             )
             if _DEMO_MODE
