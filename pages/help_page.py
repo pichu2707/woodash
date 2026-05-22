@@ -14,7 +14,7 @@ import asyncio
 
 import flet as ft
 
-from components.app_drawer import AppDrawer
+from components.app_drawer import AppMenu
 from i18n.es import (
     HELP_SECTION_ANALYTICS,
     HELP_SECTION_ANALYTICS_BODY,
@@ -26,7 +26,6 @@ from i18n.es import (
     HELP_SECTION_ORDERS_BODY,
     HELP_SECTION_PRODUCTS,
     HELP_SECTION_PRODUCTS_BODY,
-    DRAWER_TOOLTIP_OPEN,
     HELP_SUBTITLE,
     HELP_TITLE,
 )
@@ -58,8 +57,7 @@ class HelpPage:
         """
         self._pg = page
 
-        self._drawer = AppDrawer(page, active_route="/help")
-        self._drawer.build()
+        self._menu = AppMenu(page, active_route="/help")
 
         page.controls.clear()
         page.add(
@@ -90,11 +88,7 @@ class HelpPage:
                         spacing=2,
                         expand=True,
                     ),
-                    ft.IconButton(
-                        icon=ft.Icons.MENU,
-                        tooltip=DRAWER_TOOLTIP_OPEN,
-                        on_click=self._drawer.open,
-                    ),
+                    self._menu.build(),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,

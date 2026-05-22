@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 
 import flet as ft
 
-from components.app_drawer import AppDrawer
+from components.app_drawer import AppMenu
 from i18n.es import (
     ORDERS_CHART_BY_STATUS,
     ORDERS_CHART_PRODUCTS_BY_STATUS,
@@ -53,7 +53,6 @@ from i18n.es import (
     ORDERS_TOOLTIP_ANALYTICS,
     ORDERS_TOOLTIP_NEXT_PAGE,
     ORDERS_TOOLTIP_PREV_PAGE,
-    DRAWER_TOOLTIP_OPEN,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -114,8 +113,7 @@ class OrdersPage:
 
         self._service = AppState.from_page(page).service
 
-        self._drawer = AppDrawer(page, active_route="/orders")
-        self._drawer.build()
+        self._menu = AppMenu(page, active_route="/orders")
 
         page.controls.clear()
         page.add(
@@ -148,11 +146,7 @@ class OrdersPage:
                     ),
                     ft.Row(
                         controls=[
-                            ft.IconButton(
-                                icon=ft.Icons.MENU,
-                                tooltip=DRAWER_TOOLTIP_OPEN,
-                                on_click=self._drawer.open,
-                            ),
+                            self._menu.build(),
                         ],
                         spacing=0,
                         tight=True,

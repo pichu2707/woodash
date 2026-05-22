@@ -24,7 +24,7 @@ from pathlib import Path
 
 import flet as ft
 
-from components.app_drawer import AppDrawer
+from components.app_drawer import AppMenu
 
 from i18n.es import (
     DATA_EMPTY,
@@ -56,7 +56,6 @@ from i18n.es import (
     DATA_TOOLTIP_EXPORT_CSV,
     DATA_TOOLTIP_NEXT_PAGE,
     DATA_TOOLTIP_PREV_PAGE,
-    DRAWER_TOOLTIP_OPEN,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, notify_success, require_auth
@@ -112,8 +111,7 @@ class DataPage:
         self._state = AppState.from_page(page)
         self._service = self._state.service
 
-        self._drawer = AppDrawer(page, active_route="/data")
-        self._drawer.build()
+        self._menu = AppMenu(page, active_route="/data")
 
         page.controls.clear()
         page.add(
@@ -144,11 +142,7 @@ class DataPage:
                         ],
                         spacing=2,
                     ),
-                    ft.IconButton(
-                        icon=ft.Icons.MENU,
-                        tooltip=DRAWER_TOOLTIP_OPEN,
-                        on_click=self._drawer.open,
-                    ),
+                    self._menu.build(),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,

@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 
 import flet as ft
 
-from components.app_drawer import AppDrawer
+from components.app_drawer import AppMenu
 
 log = logging.getLogger("woodash")
 
@@ -46,7 +46,6 @@ from i18n.es import (
     DASHBOARD_VS_LAST_MONTH,
     DASHBOARD_VS_LAST_WEEK,
     DASHBOARD_VS_YESTERDAY,
-    DRAWER_TOOLTIP_OPEN,
 )
 from services.app_state import AppState
 from services.ui_helpers import notify_error, require_auth
@@ -85,9 +84,7 @@ class DashboardPage:
 
         self._service = AppState.from_page(page).service
 
-        # Drawer de navegación global
-        self._drawer = AppDrawer(page, active_route="/dashboard")
-        self._drawer.build()
+        self._menu = AppMenu(page, active_route="/dashboard")
 
         page.controls.clear()
         page.add(
@@ -118,11 +115,7 @@ class DashboardPage:
                         ],
                         spacing=2,
                     ),
-                    ft.IconButton(
-                        icon=ft.Icons.MENU,
-                        tooltip=DRAWER_TOOLTIP_OPEN,
-                        on_click=self._drawer.open,
-                    ),
+                    self._menu.build(),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,

@@ -30,7 +30,7 @@ from datetime import datetime, timedelta
 
 import flet as ft
 
-from components.app_drawer import AppDrawer
+from components.app_drawer import AppMenu
 
 from i18n.es import (
     ANALYTICS_CHART_CATEGORIES,
@@ -39,7 +39,6 @@ from i18n.es import (
     ANALYTICS_CHART_TYPES,
     ANALYTICS_SUBTITLE,
     ANALYTICS_TITLE,
-    DRAWER_TOOLTIP_OPEN,
     ERROR_NO_CONNECTION,
 )
 from services.app_state import AppState
@@ -85,8 +84,7 @@ class AnalyticsPage:
 
         self._service = AppState.from_page(page).service
 
-        self._drawer = AppDrawer(page, active_route="/analytics")
-        self._drawer.build()
+        self._menu = AppMenu(page, active_route="/analytics")
 
         page.controls.clear()
         page.add(
@@ -119,11 +117,7 @@ class AnalyticsPage:
                     ),
                     ft.Row(
                         controls=[
-                            ft.IconButton(
-                                icon=ft.Icons.MENU,
-                                tooltip=DRAWER_TOOLTIP_OPEN,
-                                on_click=self._drawer.open,
-                            ),
+                            self._menu.build(),
                         ],
                         spacing=0,
                         tight=True,
