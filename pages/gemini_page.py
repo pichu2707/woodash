@@ -42,9 +42,11 @@ from i18n.es import (
     GEMINI_SUBTITLE,
     GEMINI_TITLE,
 )
+from datetime import datetime, timedelta
+
 from services.app_state import AppState
 from services.gemini_service import GeminiAuthError, GeminiError, GeminiService, StoreContext
-from services.ui_helpers import notify_error, notify_success, require_auth
+from services.ui_helpers import friendly_error, notify_error, notify_success, require_auth
 
 _PREFS_KEY_GEMINI = "gemini_api_key"
 
@@ -308,7 +310,6 @@ class GeminiPage:
         border_color = ft.Colors.PURPLE_200 if is_ai else ft.Colors.BLUE_200
         icon = ft.Icons.AUTO_AWESOME if is_ai else ft.Icons.PERSON
         icon_color = ft.Colors.PURPLE_600 if is_ai else ft.Colors.BLUE_600
-        align = ft.CrossAxisAlignment.START if is_ai else ft.CrossAxisAlignment.END
 
         return ft.Container(
             content=ft.Row(
@@ -376,18 +377,107 @@ class GeminiPage:
         """Lanza el análisis automático."""
         asyncio.create_task(self._do_analysis())  # noqa: RUF006
 
+    async def _ensure_context(self) -> bool:
+        """Carga el contexto de la tienda si no está disponible."""
+        if self._context:
+            return True
+
+        state = AppState.from_page(self._pg)
+        if not state.service:
+            notify_error(self._pg, GEMINI_ERROR_NO_DATA)
+            return False
+
+        try:
+            today = datetime.now().date()
+            month_start = today.replace(day=1)
+            prev_month_end = month_start - timedelta(days=1)
+            prev_month_start = prev_month_end.replace(day=1)
+
+            all_orders = await asyncio.to_thread(
+                state.service.get_orders,
+                date_from=prev_month_start,
+                date_to=today,
+                status="any",
+                per_page=100,
+            )
+
+            def _filter(orders, d_from, d_to):
+                f, t = str(d_from), str(d_to)
+                return [o for o in orders if f <= o.get("date_created", "")[:10] <= t]
+
+            week_start = today - timedelta(days=6)
+            prev_week_end = week_start - timedelta(days=1)
+            prev_week_start = prev_week_end - timedelta(days=6)
+            yesterday = today - timedelta(days=1)
+            prev_day_start = yesterday - timedelta(days=1)
+
+            orders_today = _filter(all_orders, today, today)
+            orders_week = _filter(all_orders, week_start, today)
+            orders_month = _filter(all_orders, month_start, today)
+            orders_prev_day = _filter(all_orders, prev_day_start, yesterday)
+            orders_prev_week = _filter(all_orders, prev_week_start, prev_week_end)
+            orders_prev_month = _filter(all_orders, prev_month_start, prev_month_end)
+
+            # Top productos
+            sales: dict[str, int] = {}
+            for order in orders_month:
+                for item in order.get("line_items", []):
+                    name = item.get("name", "Producto desconocido")
+                    qty = int(item.get("quantity") or 1)
+                    sales[name] = sales.get(name, 0) + qty
+            top_products = sorted(sales.items(), key=lambda x: x[1], reverse=True)[:5]
+
+            # Por estado
+            _STATUS_LABELS = {
+                "completed": "Completados", "processing": "En proceso",
+                "pending": "Pendientes", "refunded": "Devueltos",
+                "cancelled": "Cancelados", "on-hold": "En espera",
+            }
+            by_status: dict[str, tuple[int, float]] = {}
+            for o in orders_month:
+                s = o.get("status", "unknown")
+                label = _STATUS_LABELS.get(s, s.capitalize())
+                count, total = by_status.get(label, (0, 0.0))
+                by_status[label] = (count + 1, total + float(o.get("total") or 0))
+
+            def _total(orders):
+                return sum(float(o.get("total") or 0) for o in orders)
+
+            self._context = StoreContext(
+                today_total=_total(orders_today),
+                today_orders=len(orders_today),
+                week_total=_total(orders_week),
+                week_orders=len(orders_week),
+                month_total=_total(orders_month),
+                month_orders=len(orders_month),
+                prev_day_total=_total(orders_prev_day),
+                prev_week_total=_total(orders_prev_week),
+                prev_month_total=_total(orders_prev_month),
+                top_products=top_products,
+                orders_by_status=by_status,
+                store_url=state.credentials.url if state.credentials else "",
+            )
+            return True
+
+        except Exception as exc:
+            log.error(f"GeminiPage._ensure_context: {exc}")
+            notify_error(self._pg, friendly_error(exc))
+            return False
+
     async def _do_analysis(self) -> None:
         if not self._gemini:
             notify_error(self._pg, GEMINI_ERROR_NO_KEY)
-            return
-        if not self._context:
-            notify_error(self._pg, GEMINI_ERROR_NO_DATA)
             return
 
         self._set_loading(True)
         loading = self._loading_bubble()
         self._chat_column.controls.append(loading)
         self._pg.update()
+
+        if not await self._ensure_context():
+            self._chat_column.controls.remove(loading)
+            self._set_loading(False)
+            return
 
         try:
             response = await self._gemini.analyze(self._context)
@@ -421,9 +511,6 @@ class GeminiPage:
         if not self._gemini:
             notify_error(self._pg, GEMINI_ERROR_NO_KEY)
             return
-        if not self._context:
-            notify_error(self._pg, GEMINI_ERROR_NO_DATA)
-            return
 
         # Añadir burbuja del usuario
         self._chat_column.controls.append(
@@ -434,6 +521,11 @@ class GeminiPage:
         loading = self._loading_bubble()
         self._chat_column.controls.append(loading)
         self._pg.update()
+
+        if not await self._ensure_context():
+            self._chat_column.controls.remove(loading)
+            self._set_loading(False)
+            return
 
         try:
             response = await self._gemini.chat(self._context, question)
