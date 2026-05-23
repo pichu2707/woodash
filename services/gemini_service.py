@@ -22,7 +22,7 @@ from typing import Any
 
 log = logging.getLogger("woodash")
 
-_MODEL = "gemini-1.5-flash"
+_MODEL = "gemini-2.0-flash"
 
 _SYSTEM_PROMPT = """Eres un asistente experto en análisis de ventas para tiendas WooCommerce.
 Tienes acceso a los datos reales de la tienda del usuario.
@@ -134,7 +134,7 @@ class GeminiService:
 
     def __init__(self, api_key: str) -> None:
         self._api_key = api_key
-        self._history: list[dict[str, str]] = []
+        self._history: list[Any] = []
 
     @classmethod
     def validate_key_format(cls, api_key: str) -> bool:
@@ -192,58 +192,69 @@ class GeminiService:
     async def _send(self, message: str, context: StoreContext) -> str:
         """Envía un mensaje a Gemini y devuelve la respuesta."""
         try:
-            import google.generativeai as genai
+            from google import genai
+            from google.genai import types
         except ImportError:
             raise GeminiError(
-                "La librería google-generativeai no está instalada. "
-                "Ejecuta: uv add google-generativeai"
+                "La librería google-genai no está instalada. "
+                "Ejecuta: uv add google-genai"
             )
 
         try:
             def _call() -> str:
-                genai.configure(api_key=self._api_key)
-                model = genai.GenerativeModel(
-                    model_name=_MODEL,
-                    system_instruction=_SYSTEM_PROMPT,
-                )
+                client = genai.Client(api_key=self._api_key)
 
                 # Construir historial con contexto en el primer mensaje
-                history = []
-                if self._history:
-                    history = self._history.copy()
-                else:
-                    # Primera vez: inyectamos el contexto de la tienda
-                    history = [
-                        {
-                            "role": "user",
-                            "parts": [f"Aquí están los datos de mi tienda:\n\n{context.to_prompt()}"],
-                        },
-                        {
-                            "role": "model",
-                            "parts": ["Perfecto, tengo todos los datos de tu tienda. ¿En qué puedo ayudarte?"],
-                        },
+                if not self._history:
+                    self._history = [
+                        types.Content(
+                            role="user",
+                            parts=[types.Part(text=f"Aquí están los datos de mi tienda:\n\n{context.to_prompt()}")],
+                        ),
+                        types.Content(
+                            role="model",
+                            parts=[types.Part(text="Perfecto, tengo todos los datos de tu tienda. ¿En qué puedo ayudarte?")],
+                        ),
                     ]
-                    self._history = history.copy()
 
-                chat = model.start_chat(history=history)
-                response = chat.send_message(message)
+                # Añadir mensaje actual al historial
+                self._history.append(
+                    types.Content(
+                        role="user",
+                        parts=[types.Part(text=message)],
+                    )
+                )
 
-                # Guardar en historial
-                self._history.append({"role": "user", "parts": [message]})
-                self._history.append({"role": "model", "parts": [response.text]})
+                response = client.models.generate_content(
+                    model=_MODEL,
+                    contents=self._history,
+                    config=types.GenerateContentConfig(
+                        system_instruction=_SYSTEM_PROMPT,
+                    ),
+                )
 
-                return response.text
+                reply = response.text
+
+                # Guardar respuesta en historial
+                self._history.append(
+                    types.Content(
+                        role="model",
+                        parts=[types.Part(text=reply)],
+                    )
+                )
+
+                return reply
 
             return await asyncio.to_thread(_call)
 
         except Exception as exc:
             err = str(exc).lower()
             log.error(f"GeminiService._send error: {type(exc).__name__}: {exc}")
-            if "api_key" in err or "api key" in err or "invalid" in err or "401" in err:
+            if "api_key" in err or "api key" in err or "invalid" in err or "401" in err or "permission" in err:
                 raise GeminiAuthError(
                     "API Key inválida. Comprueba que la has copiado correctamente desde aistudio.google.com"
                 )
-            if "quota" in err or "429" in err:
+            if "quota" in err or "429" in err or "resource_exhausted" in err:
                 raise GeminiError("Has alcanzado el límite de uso de la API. Inténtalo en unos minutos.")
             if "network" in err or "connection" in err or "timeout" in err:
                 raise GeminiError("Error de red al conectar con Gemini. Comprueba tu conexión a internet.")
