@@ -32,7 +32,6 @@ from i18n.es import (
     DRAWER_ITEM_ANALYTICS,
     DRAWER_ITEM_DASHBOARD,
     DRAWER_ITEM_GEMINI,
-    DRAWER_ITEM_GEMINI_SOON,
     DRAWER_ITEM_HELP,
     DRAWER_ITEM_ORDERS,
     DRAWER_ITEM_PRODUCTS,
@@ -99,26 +98,9 @@ class AppMenu:
             ),
             disabled=True,
         ))
-        items.append(ft.PopupMenuItem(
-            content=ft.Row(
-                controls=[
-                    ft.Icon(ft.Icons.AUTO_AWESOME, color=ft.Colors.GREY_400, size=18),
-                    ft.Text(DRAWER_ITEM_GEMINI, color=ft.Colors.GREY_400, size=14),
-                    ft.Container(
-                        content=ft.Text(
-                            DRAWER_ITEM_GEMINI_SOON,
-                            size=10,
-                            color=ft.Colors.WHITE,
-                        ),
-                        bgcolor=ft.Colors.GREY_400,
-                        border_radius=8,
-                        padding=ft.Padding(left=6, right=6, top=2, bottom=2),
-                    ),
-                ],
-                spacing=8,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            disabled=True,
+        items.append(self._menu_item(
+            ft.Icons.AUTO_AWESOME, DRAWER_ITEM_GEMINI, "/gemini",
+            self._active == "/gemini",
         ))
 
         items.append(ft.PopupMenuItem())  # separador

@@ -204,6 +204,52 @@ DASHBOARD_VS_LAST_WEEK = "vs semana anterior"
 DASHBOARD_VS_LAST_MONTH = "vs mes anterior"
 
 # =============================================================================
+# GeminiPage  (/gemini)
+# =============================================================================
+
+GEMINI_TITLE = "Gemini AI"
+GEMINI_SUBTITLE = "Análisis inteligente de tu tienda"
+
+# API Key
+GEMINI_APIKEY_LABEL = "API Key de Gemini"
+GEMINI_APIKEY_HINT = "AIza..."
+GEMINI_APIKEY_HELP = "Obtén tu clave gratuita en aistudio.google.com"
+GEMINI_APIKEY_SAVE = "Guardar clave"
+GEMINI_APIKEY_SAVED = "Clave guardada correctamente."
+GEMINI_APIKEY_ERROR_EMPTY = "Introduce tu API Key antes de continuar."
+GEMINI_APIKEY_ERROR_FORMAT = "El formato de la API Key no es válido. Debe empezar por AIza..."
+GEMINI_APIKEY_CHANGE = "Cambiar clave API"
+
+# Análisis automático
+GEMINI_ANALYZE_BUTTON = "Analizar mis ventas"
+GEMINI_ANALYZE_LOADING = "Analizando datos..."
+GEMINI_ANALYZE_TOOLTIP = "Obtener análisis automático de tus ventas con IA"
+
+# Chat
+GEMINI_CHAT_HINT = "Pregunta algo sobre tus ventas..."
+GEMINI_CHAT_SEND_TOOLTIP = "Enviar pregunta"
+GEMINI_CHAT_LOADING = "Pensando..."
+GEMINI_CHAT_CLEAR = "Nueva conversación"
+GEMINI_CHAT_CLEAR_TOOLTIP = "Borrar historial y empezar de nuevo"
+GEMINI_CHAT_WELCOME = (
+    "Hola, soy tu asistente de ventas con IA.\n\n"
+    "Pulsa «Analizar mis ventas» para obtener un análisis automático, "
+    "o escríbeme una pregunta directamente.\n\n"
+    "Ejemplos:\n"
+    "• ¿Cuál es mi producto más rentable?\n"
+    "• ¿Cuánto he vendido esta semana?\n"
+    "• ¿Qué productos tienen poca salida?\n"
+    "• ¿Cómo van mis ventas respecto al mes pasado?"
+)
+
+GEMINI_ERROR_NO_DATA = "No hay datos de ventas disponibles. Espera a que el dashboard cargue."
+GEMINI_ERROR_NO_KEY = "Introduce tu API Key para usar el asistente."
+
+# Dashboard button
+DASHBOARD_GEMINI_BUTTON = "Analizar con IA"
+DASHBOARD_GEMINI_TOOLTIP = "Analizar ventas con Gemini AI"
+
+# =============================================================================
 # HelpPage  (/help)
 # =============================================================================
 

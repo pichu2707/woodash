@@ -32,6 +32,8 @@ log = logging.getLogger("woodash")
 
 from i18n.es import (
     DASHBOARD_CURRENCY,
+    DASHBOARD_GEMINI_BUTTON,
+    DASHBOARD_GEMINI_TOOLTIP,
     DASHBOARD_KPI_LAST_SALE,
     DASHBOARD_KPI_MONTH,
     DASHBOARD_KPI_TODAY,
@@ -48,6 +50,7 @@ from i18n.es import (
     DASHBOARD_VS_YESTERDAY,
 )
 from services.app_state import AppState
+from services.gemini_service import StoreContext
 from services.ui_helpers import friendly_error, notify_error, require_auth
 
 
@@ -65,6 +68,9 @@ class DashboardPage:
         page = DashboardPage()
         page.render(flet_page)
     """
+
+    def __init__(self) -> None:
+        self._store_context: StoreContext | None = None
 
     def render(self, page: ft.Page) -> None:
         """
@@ -382,6 +388,11 @@ class DashboardPage:
                 spacing=8,
                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             ),
+            # --- Botón Gemini ---
+            self._build_gemini_button(
+                today, week, month, last30,
+                prev_day, prev_week, prev_month,
+            ),
             # --- Resumen por estado ---
             self._section_title(DASHBOARD_ORDERS_BY_STATUS),
             self._build_status_summary(last30),
@@ -393,6 +404,78 @@ class DashboardPage:
             self._build_top5(last30),
         ]
         self._pg.update()
+
+    def _build_gemini_button(
+        self,
+        today: list[dict],
+        week: list[dict],
+        month: list[dict],
+        last30: list[dict],
+        prev_day: list[dict],
+        prev_week: list[dict],
+        prev_month: list[dict],
+    ) -> ft.Container:
+        """Botón para lanzar el análisis de Gemini con el contexto actual."""
+
+        # Construir top productos
+        sales: dict[str, int] = {}
+        for order in last30:
+            for item in order.get("line_items", []):
+                name = item.get("name", "Producto desconocido")
+                qty = int(item.get("quantity") or 1)
+                sales[name] = sales.get(name, 0) + qty
+        top_products = sorted(sales.items(), key=lambda x: x[1], reverse=True)[:5]
+
+        # Construir pedidos por estado
+        by_status: dict[str, tuple[int, float]] = {}
+        _STATUS_LABELS = {
+            "completed": "Completados", "processing": "En proceso",
+            "pending": "Pendientes", "refunded": "Devueltos",
+            "cancelled": "Cancelados", "on-hold": "En espera",
+        }
+        for o in last30:
+            s = o.get("status", "unknown")
+            label = _STATUS_LABELS.get(s, s.capitalize())
+            count, total = by_status.get(label, (0, 0.0))
+            by_status[label] = (count + 1, total + float(o.get("total") or 0))
+
+        state = AppState.from_page(self._pg)
+        store_url = state.credentials.url if state.credentials else ""
+
+        self._store_context = StoreContext(
+            today_total=self._total(today),
+            today_orders=len(today),
+            week_total=self._total(week),
+            week_orders=len(week),
+            month_total=self._total(month),
+            month_orders=len(month),
+            prev_day_total=self._total(prev_day) if prev_day else 0.0,
+            prev_week_total=self._total(prev_week) if prev_week else 0.0,
+            prev_month_total=self._total(prev_month) if prev_month else 0.0,
+            top_products=top_products,
+            orders_by_status=by_status,
+            store_url=store_url,
+        )
+
+        def _go_gemini(_: ft.ControlEvent) -> None:
+            from pages.gemini_page import GeminiPage
+            gemini = GeminiPage(store_context=self._store_context)
+            gemini.render(self._pg)
+
+        return ft.Container(
+            content=ft.ElevatedButton(
+                DASHBOARD_GEMINI_BUTTON,
+                icon=ft.Icons.AUTO_AWESOME,
+                tooltip=DASHBOARD_GEMINI_TOOLTIP,
+                on_click=_go_gemini,
+                style=ft.ButtonStyle(
+                    color={ft.ControlState.DEFAULT: "white"},
+                    bgcolor={ft.ControlState.DEFAULT: ft.Colors.PURPLE_600},
+                ),
+            ),
+            alignment=ft.alignment.center_left,
+            padding=ft.Padding(top=4, bottom=4, left=0, right=0),
+        )
 
     def _build_status_summary(self, orders: list[dict]) -> ft.Container:
         """

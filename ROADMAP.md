@@ -263,18 +263,16 @@
 
 > Objetivo: Añadir análisis inteligente de datos de ventas via Gemini API
 
-- [ ] **3.12.1** Integración con Gemini API (google-generativeai)
-  - Añadir dependencia `google-generativeai` al proyecto
-  - Pantalla de configuración para introducir API Key de Gemini
-  - Guardar API Key en `shared_preferences` cifrada
-- [ ] **3.12.2** Análisis automático del dashboard
-  - Botón "Analizar con IA" en el dashboard
-  - Envía KPIs, Top5, tendencias a Gemini
-  - Muestra resumen en lenguaje natural: "Esta semana has vendido un 23% más..."
-- [ ] **3.12.3** Chat de preguntas sobre tus datos
-  - Pantalla de chat (`/ai`) donde el usuario puede preguntar
-  - Ejemplos: "¿Cuál es mi producto más rentable?", "¿Cuándo vendo más?"
-  - Gemini recibe contexto de la tienda + datos recientes
+- [x] **3.12.1** Integración con Gemini API (google-generativeai)
+  - Dependencia `google-generativeai` añadida
+  - `GeminiService` con `StoreContext`, `analyze()` y `chat()` con historial
+  - API Key guardada en `shared_preferences`, validación de formato AIza...
+- [x] **3.12.2** Análisis automático del dashboard
+  - Botón "Analizar con IA" en el dashboard — construye StoreContext y navega a /gemini
+  - Envía KPIs, comparativas PoP, Top5 y pedidos por estado
+- [x] **3.12.3** Chat de preguntas sobre tus datos
+  - Pantalla `/gemini` con chat completo, burbujas de conversación, historial
+  - "Nueva conversación" para limpiar el historial
 - [ ] **3.12.4** Alertas inteligentes
   - Detecta caídas de ventas, stock bajo, pedidos pendientes acumulados
   - Notificación en el dashboard con recomendación de acción

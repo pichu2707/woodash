@@ -103,6 +103,7 @@ try:
     from pages.analytics_page import AnalyticsPage
     from pages.dashboard_page import DashboardPage
     from pages.data_page import DataPage
+    from pages.gemini_page import GeminiPage
     from pages.help_page import HelpPage
     from pages.login_page import LoginPage
     from pages.orders_page import OrdersPage
@@ -188,6 +189,8 @@ async def main(page: ft.Page) -> None:
             HelpPage().render(page)
         elif page.route == "/setup":
             SetupPage().render(page)
+        elif page.route == "/gemini":
+            GeminiPage().render(page)
         else:
             LoginPage().render(page)
 
