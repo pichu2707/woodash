@@ -333,7 +333,7 @@ class GeminiPage:
                 spacing=8,
                 vertical_alignment=ft.CrossAxisAlignment.START,
             ),
-            alignment=ft.alignment.center_left if is_ai else ft.alignment.center_right,
+            alignment=ft.Alignment(-1, 0) if is_ai else ft.Alignment(1, 0),
         )
 
     def _loading_bubble(self) -> ft.Container:

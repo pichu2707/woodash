@@ -462,19 +462,19 @@ class DashboardPage:
             gemini = GeminiPage(store_context=self._store_context)
             gemini.render(self._pg)
 
-        return ft.Container(
-            content=ft.ElevatedButton(
-                DASHBOARD_GEMINI_BUTTON,
-                icon=ft.Icons.AUTO_AWESOME,
-                tooltip=DASHBOARD_GEMINI_TOOLTIP,
-                on_click=_go_gemini,
-                style=ft.ButtonStyle(
-                    color={ft.ControlState.DEFAULT: "white"},
-                    bgcolor={ft.ControlState.DEFAULT: ft.Colors.PURPLE_600},
+        return ft.Row(
+            controls=[
+                ft.ElevatedButton(
+                    DASHBOARD_GEMINI_BUTTON,
+                    icon=ft.Icons.AUTO_AWESOME,
+                    tooltip=DASHBOARD_GEMINI_TOOLTIP,
+                    on_click=_go_gemini,
+                    style=ft.ButtonStyle(
+                        color={ft.ControlState.DEFAULT: "white"},
+                        bgcolor={ft.ControlState.DEFAULT: ft.Colors.PURPLE_600},
+                    ),
                 ),
-            ),
-            alignment=ft.alignment.center_left,
-            padding=ft.Padding(top=4, bottom=4, left=0, right=0),
+            ],
         )
 
     def _build_status_summary(self, orders: list[dict]) -> ft.Container:
