@@ -111,7 +111,7 @@ class LoginPage:
                     on_click=lambda _: asyncio.create_task(page.push_route("/setup")),
                     style=ft.ButtonStyle(color=ft.Colors.BLUE_600),
                 ),
-                alignment=ft.alignment.center,
+                alignment=ft.alignment.Alignment(0, 0),
             ),
             self._build_qr_connect(page),
             self._build_divider(),

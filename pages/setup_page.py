@@ -123,7 +123,7 @@ class SetupPage:
                     ),
                 ),
                 padding=ft.Padding(top=8, left=0, right=0, bottom=16),
-                alignment=ft.alignment.center,
+                alignment=ft.alignment.Alignment(0, 0),
             )
         )
 
@@ -156,7 +156,7 @@ class SetupPage:
                                 height=28,
                                 bgcolor=color,
                                 border_radius=14,
-                                alignment=ft.alignment.center,
+                                alignment=ft.alignment.Alignment(0, 0),
                             ),
                             ft.Icon(icon, color=color, size=18),
                             ft.Text(

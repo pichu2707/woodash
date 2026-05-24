@@ -22,6 +22,35 @@ dependencies = [
 [tool.flet.android]
 min_sdk_version = 26
 
+# Exclusiones del app.zip — .fletignore NO está implementado en flet 0.85.x.
+# Esta lista le dice a serious_python qué NO incluir en el bundle de la app.
+# Sin esto, .venv (8892 archivos) y .git (429) entran en el zip y flet no
+# encuentra sus módulos porque PYTHONPATH apunta a python_bundle, no a .venv.
+[tool.flet.app]
+exclude = [
+    ".venv",
+    ".git",
+    ".idea",
+    ".pytest_cache",
+    "__pycache__",
+    "build",
+    "tests",
+    "scripts",
+    "images",
+    "*.jks",
+    "*.ps1",
+    "*.md",
+    "*.lock",
+    "*.toml",
+    ".env*",
+    ".gitignore",
+    ".fletignore",
+    "filter_date.py",
+    "patch_main_dart.py",
+    "privacy-policy.html",
+    "icon-512x512.png",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",

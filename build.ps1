@@ -110,16 +110,23 @@ if ($aab) {
 #
 # Estrategia de build con parche TCP:
 #
-# El problema: flutter build apk --release (segundo paso) pierde
-# libc++_shared.so y libpythonsitepackages.so del bundle de serious_python.
-# Sin libpythonsitepackages.so no hay site-packages en runtime.
+# El problema: SELinux bloquea Unix Domain Sockets en Android. Flet genera
+# main.dart usando UDS por defecto para Android. Necesitamos parchear a TCP.
 #
-# La solucion:
+# Ademas, serious_python tiene dos issues en Android:
+#   a) liblog.so no se encuentra sin ANDROID_NATIVE_LIBRARY_DIR
+#   b) certifi.where() crashea (importlib.resources no encuentra cacert.pem)
+#
+# La solucion (build en 2 fases):
 #   1. flet build apk  -> APK completo con TODAS las librerias nativas
-#   2. Parchear main.dart para TCP (SELinux bloquea UDS en Android)
-#   3. flutter build bundle -> compila solo Dart -> genera libapp.so con TCP
-#   4. Inyectar libapp.so parcheado en el APK de flet build (ZIP update)
-#   5. Re-firmar con apksigner
+#      (libpythonsitepackages.so, app.zip con Python + site-packages)
+#   2. Parchear main.dart para TCP (condiciones android -> TCP)
+#   3. Parchear python.dart para liblog.so + certifi try/except + socket retry
+#   4. flutter build apk --release -> recompila Dart AOT con los parches
+#      Genera libapp.so actualizado en un APK nuevo
+#   5. Extraer libapp.so del APK nuevo e inyectarlo en el APK base de flet
+#      (que tiene libpythonsitepackages.so + app.zip correctos)
+#   6. Re-firmar con apksigner
 # ---------------------------------------------------------------------------
 if ($apk) {
     Write-Host ""
@@ -154,6 +161,10 @@ if ($apk) {
         exit 1
     }
 
+    # IMPORTANTE: flet build apk regenera main.dart y python.dart desde plantilla.
+    # Los parches se aplican AHORA, antes del flutter build apk --release que
+    # compilara el Dart AOT con los parches ya incorporados.
+
     # Paso 2: parchear main.dart para TCP
     Write-Host "Parcheando main.dart para TCP en Android..." -ForegroundColor Cyan
     uv run python patch_main_dart.py $mainDart
@@ -163,39 +174,96 @@ if ($apk) {
         exit 1
     }
 
-    # Paso 3: compilar solo Dart para obtener libapp.so con TCP
-    Write-Host "Compilando Dart (flutter build bundle)..." -ForegroundColor Cyan
+    # Paso 2b: parchear python.dart para fix liblog.so en Android
+    Write-Host "Parcheando python.dart para liblog.so fix..." -ForegroundColor Cyan
+    $pythonDart = Join-Path $PSScriptRoot "build\flutter\lib\python.dart"
+    uv run python patch_python_dart.py $pythonDart
+
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "No se pudo parchear python.dart"
+        exit 1
+    }
+
+    # Paso 3: compilar Dart AOT con signing para obtener libapp.so con parches TCP
+    Write-Host "Compilando Dart AOT (flutter build apk --release)..." -ForegroundColor Cyan
+
+    # Borrar TODO el cache de build de Flutter para forzar recompilación completa
+    Write-Host "  Borrando cache de build Flutter..." -ForegroundColor DarkGray
+    $flutterBuildDir = Join-Path $PSScriptRoot "build\flutter\build"
+    if (Test-Path $flutterBuildDir) {
+        # Borrar intermediates y outputs (donde vive el libapp.so compilado)
+        @("intermediates", "outputs", "generated", "tmp") | ForEach-Object {
+            $dir = Join-Path $flutterBuildDir "app\$_"
+            if (Test-Path $dir) {
+                Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+                Write-Host "    Borrado: app\$_" -ForegroundColor DarkGray
+            }
+        }
+    }
+    # Borrar cache de Dart (.dill, .stamp, .d, .so en .dart_tool)
+    $dartBuildDir = Join-Path $PSScriptRoot "build\flutter\.dart_tool\flutter_build"
+    if (Test-Path $dartBuildDir) {
+        Remove-Item $dartBuildDir -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "    Borrado: .dart_tool\flutter_build" -ForegroundColor DarkGray
+    }
+
+    # SERIOUS_PYTHON_SITE_PACKAGES — necesario para el plugin serious_python_android
+    # Flet lo crea en build/site-packages/ con subcarpetas por ABI
+    $env:SERIOUS_PYTHON_SITE_PACKAGES = (Join-Path $PSScriptRoot "build\site-packages")
+
+    # build.gradle.kts usa variables FLET_ANDROID_SIGNING_* — las seteamos desde .env.signing
+    $env:FLET_ANDROID_SIGNING_KEY_ALIAS    = $env:WOODASH_KEY_ALIAS
+    $env:FLET_ANDROID_SIGNING_KEY_PASSWORD = $env:WOODASH_KEY_PASSWORD
+    $env:FLET_ANDROID_SIGNING_KEY_STORE    = $env:WOODASH_KEY_STORE_PATH
+    $env:FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD = $env:WOODASH_KEY_STORE_PASSWORD
+
     Push-Location (Join-Path $PSScriptRoot "build\flutter")
-    flutter build bundle --release
+    flutter build apk --release --no-pub
     $bundleResult = $LASTEXITCODE
     Pop-Location
 
     if ($bundleResult -ne 0) {
-        Write-Error "flutter build bundle fallo con codigo $bundleResult"
+        Write-Error "flutter build apk --release fallo con codigo $bundleResult"
         exit 1
     }
 
-    # Paso 4: inyectar libapp.so parcheado en el APK de flet build
+    # Paso 4: inyectar libapp.so del flutter build apk en el APK de flet build
+    # El flutter build apk --release genera su propio APK con el libapp.so correcto (TCP+parches)
+    # Lo extraemos de ese APK y lo inyectamos en el APK base de flet (que tiene libpythonsitepackages.so)
     Write-Host "Inyectando libapp.so parcheado en el APK de flet build..." -ForegroundColor Cyan
 
+    $flutterBuiltApk = Join-Path $PSScriptRoot "build\flutter\build\app\outputs\flutter-apk\app-release.apk"
     $outputApk = Join-Path $PSScriptRoot "build\apk\woodash-tcp.apk"
     Copy-Item $fletApk $outputApk -Force
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    # Extraer libapp.so del APK generado por flutter build apk --release
+    $flutterZip = [System.IO.Compression.ZipFile]::OpenRead($flutterBuiltApk)
     $zip = [System.IO.Compression.ZipFile]::Open($outputApk, 'Update')
 
     $injected = 0
     foreach ($arch in @("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
-        $libappSoPath = Join-Path $PSScriptRoot "build\flutter\build\app\intermediates\stripped_native_libs\release\stripReleaseDebugSymbols\out\lib\$arch\libapp.so"
-        if (Test-Path $libappSoPath) {
-            $entryPath = "lib/$arch/libapp.so"
+        $entryPath = "lib/$arch/libapp.so"
+        $sourceEntry = $flutterZip.Entries | Where-Object { $_.FullName -eq $entryPath }
+        if ($sourceEntry) {
+            # Extraer a temp
+            $tempFile = [System.IO.Path]::GetTempFileName()
+            $stream = $sourceEntry.Open()
+            $fs = [System.IO.File]::Create($tempFile)
+            $stream.CopyTo($fs)
+            $fs.Close()
+            $stream.Close()
+            # Inyectar en el APK destino
             $existing = $zip.Entries | Where-Object { $_.FullName -eq $entryPath }
             if ($existing) { $existing.Delete() }
-            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $libappSoPath, $entryPath, [System.IO.Compression.CompressionLevel]::NoCompression) | Out-Null
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $tempFile, $entryPath, [System.IO.Compression.CompressionLevel]::NoCompression) | Out-Null
+            Remove-Item $tempFile -Force
             Write-Host "  OK: $entryPath" -ForegroundColor Green
             $injected++
         }
     }
+    $flutterZip.Dispose()
     $zip.Dispose()
 
     if ($injected -eq 0) {

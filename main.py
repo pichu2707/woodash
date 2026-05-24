@@ -29,20 +29,53 @@ En modo demo la app salta directamente al dashboard sin pedir credenciales.
 import sys
 import os
 
+# Log de emergencia — escribe a /data/local/tmp/ (accesible con adb pull sin root ni debuggable)
+# serious_python redirige stderr ANTES de ejecutar main.py, así que stdout/stderr
+# ya no llegan a logcat. Usamos un archivo en /data/local/tmp que sí es legible con adb.
+def _elog(msg):
+    try:
+        with open("/data/local/tmp/woodash_debug.log", "a") as _f:
+            _f.write(f"[WD] {msg}\n")
+    except Exception:
+        pass
+
+_elog("main.py TOP")
+
+# Detectar si estamos en Android (serious_python embebido)
+_IS_ANDROID_BOOT = (hasattr(sys, 'getandroidapilevel') 
+    or os.environ.get('ANDROID_ROOT') is not None
+    or os.path.exists('/system/build.prop')
+    or os.path.exists('/data/data')
+    )
+
+_elog(f"IS_ANDROID={_IS_ANDROID_BOOT} platform={sys.platform}")
+
+# Android SSL fix — DEBE estar antes de cualquier import que use requests/certifi
+if _IS_ANDROID_BOOT:
+    _dir = os.path.dirname(os.path.abspath(__file__))
+    _certs = os.path.join(_dir, "services", "cacert.pem")
+    _elog(f"cacert path={_certs} exists={os.path.exists(_certs)}")
+    os.environ["SSL_CERT_FILE"] = _certs
+    os.environ["REQUESTS_CA_BUNDLE"] = _certs
+    _elog("SSL env vars set")
+
+
 # Importación explícita de certifi para que flet build lo incluya en el bundle Android.
 # certifi es dependencia transitiva de requests (via woocommerce) — sin este import
 # serious_python no lo detecta y el APK falla con ModuleNotFoundError: certifi.
+_elog("importing certifi...")
 try:
     import certifi  # noqa: F401
-except ImportError:
-    pass
+    _elog(f"certifi OK — where={certifi.where()}")
+except ImportError as _e:
+    _elog(f"certifi ImportError: {_e}")
+except Exception as _e:
+    _elog(f"certifi ERROR: {type(_e).__name__}: {_e}")
 
-# Detectar si estamos en Android (serious_python embebido)
-_IS_ANDROID = hasattr(sys, 'getandroidapilevel') or os.environ.get('ANDROID_ROOT') is not None
 
 import logging
 
-if _IS_ANDROID:
+if _IS_ANDROID_BOOT:
     # En serious_python, stderr no va a logcat con etiqueta propia.
     # Usamos ctypes para llamar a __android_log_write y aparecer en logcat
     # con etiqueta WOODASH. Leer con: adb logcat -s WOODASH
@@ -89,17 +122,21 @@ else:
     )
 log = logging.getLogger("woodash")
 
-log.info(f"main.py started (Android={_IS_ANDROID}, platform={sys.platform})")
+log.info(f"main.py started (Android={_IS_ANDROID_BOOT}, platform={sys.platform})")
 log.info(f"Python version: {sys.version}")
 log.info(f"Working dir: {os.getcwd()}")
 
 try:
+    _elog("importing flet...")
     import flet as ft
+    _elog("flet OK")
     log.info("flet imported")
 
+    _elog("importing dotenv...")
     from dotenv import load_dotenv
-    log.info("dotenv imported")
+    _elog("dotenv OK")
 
+    _elog("importing pages...")
     from pages.analytics_page import AnalyticsPage
     from pages.dashboard_page import DashboardPage
     from pages.data_page import DataPage
@@ -109,14 +146,24 @@ try:
     from pages.orders_page import OrdersPage
     from pages.setup_page import SetupPage
     from services.app_state import AppState
+    _elog("ALL IMPORTS OK")
     log.info("ALL IMPORTS OK")
 
 except Exception as e:
-    log.error(f"IMPORT ERROR: {type(e).__name__}: {e}")
-    import traceback
-    log.error(traceback.format_exc())
+    import traceback as _tb
+    _msg = f"IMPORT ERROR: {type(e).__name__}: {e}\n{_tb.format_exc()}"
+    _elog(_msg)
+    log.error(_msg)
+    # Relanzar para que el error sea visible en la ErrorScreen de Flet
+    raise
 
-load_dotenv()
+# load_dotenv puede no estar definida si el import falló — hacerlo seguro
+try:
+    load_dotenv()
+except NameError:
+    _elog("load_dotenv not defined — skipping (import failed above)")
+except Exception as e:
+    _elog(f"load_dotenv error: {e}")
 
 _DEMO_MODE = os.getenv("WOODASH_DEMO", "").lower() in ("true", "1", "yes")
 
@@ -126,11 +173,18 @@ async def main(page: ft.Page) -> None:
 
     # Fondo blanco fijo para evitar el gris por defecto
     page.bgcolor = ft.Colors.WHITE
+    log.info("bgcolor set")
 
     # Restaurar sesión desde preferencias persistentes
     if not _DEMO_MODE:
-        await AppState.restore_from_preferences(page)
-        log.info("session restored from preferences")
+        try:
+            import asyncio as _asyncio
+            await _asyncio.wait_for(AppState.restore_from_preferences(page), timeout=5.0)
+            log.info("session restored from preferences")
+        except _asyncio.TimeoutError:
+            log.warning("restore_from_preferences timed out — starting fresh")
+        except Exception as _e:
+            log.error(f"restore_from_preferences error: {_e}")
 
     if _DEMO_MODE:
         AppState.activate_demo(page)
@@ -220,7 +274,7 @@ def _start_app() -> None:
     log.info("_start_app() called")
 
     try:
-        if _IS_ANDROID:
+        if _IS_ANDROID_BOOT:
             log.info("Starting Flet for Android...")
             try:
                 ft.app(main)
@@ -237,7 +291,7 @@ def _start_app() -> None:
         log.error(traceback.format_exc())
 
 
-if __name__ == "__main__" or _IS_ANDROID:
+if __name__ == "__main__" or _IS_ANDROID_BOOT:
     log.info("Calling _start_app()...")
     _start_app()
     log.info("_start_app() returned")
