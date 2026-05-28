@@ -1,3 +1,9 @@
+## v0.9.12 (2026-05-25)
+
+### Fix
+
+- Bump versión a 0.9.12 para alinear con Google Play (AAB existente en 0.9.0)
+
 ## v0.1.1 (2026-05-17)
 
 ### Fix
