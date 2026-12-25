@@ -11,7 +11,11 @@ keys.txt
 # Keystore de firma — NUNCA subir a Git
 *.jks
 *.keystore
+*.pem
 key.properties
+
+# Local AI/tooling artifacts
+.atl/
 
 # Python
 __pycache__/

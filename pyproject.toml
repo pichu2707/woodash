@@ -38,6 +38,8 @@ exclude = [
     "scripts",
     "images",
     "*.jks",
+    "woodash-release.pem",
+    ".atl",
     "*.ps1",
     "*.md",
     "*.lock",
