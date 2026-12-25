@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
+from services.commerce_connector import CommerceConnector, CommerceCredentials
 from services.woocommerce_service import WooCommerceService, WooCredentials
 
 _SESSION_KEY = "app_state"
@@ -49,8 +50,8 @@ class AppState:
         credentials: Credenciales en uso, o ``None`` si no hay sesión.
     """
 
-    service: WooCommerceService | None = field(default=None)
-    credentials: WooCredentials | None = field(default=None)
+    service: CommerceConnector | None = field(default=None)
+    credentials: CommerceCredentials | None = field(default=None)
     is_demo: bool = field(default=False)
 
     @property
@@ -117,7 +118,7 @@ class AppState:
     # Autenticación — parte síncrona (sesión en memoria)
     # ------------------------------------------------------------------
 
-    def set_service(self, service: WooCommerceService, page: ft.Page) -> None:
+    def set_service(self, service: CommerceConnector, page: ft.Page) -> None:
         """
         Registra el servicio en memoria y actualiza la sesión.
 
@@ -147,7 +148,7 @@ class AppState:
         Registra la sesión en memoria Y persiste las credenciales.
 
         Args:
-            service: Servicio ya validado.
+            service: Servicio WooCommerce ya validado.
             page: Instancia de ``ft.Page``.
         """
         self.set_service(service, page)
@@ -163,10 +164,15 @@ class AppState:
         Args:
             page: Instancia de ``ft.Page``.
         """
-        if self.credentials:
-            await page.shared_preferences.set(_PREF_URL, self.credentials.url)
-            await page.shared_preferences.set(_PREF_KEY, self.credentials.consumer_key)
-            await page.shared_preferences.set(_PREF_SECRET, self.credentials.consumer_secret)
+        if self.credentials is None:
+            return
+
+        if not isinstance(self.credentials, WooCredentials):
+            raise TypeError("Only WooCommerce credentials can be persisted")
+
+        await page.shared_preferences.set(_PREF_URL, self.credentials.url)
+        await page.shared_preferences.set(_PREF_KEY, self.credentials.consumer_key)
+        await page.shared_preferences.set(_PREF_SECRET, self.credentials.consumer_secret)
 
     async def logout(self, page: ft.Page) -> None:
         """

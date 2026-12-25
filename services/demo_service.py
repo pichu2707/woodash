@@ -247,6 +247,8 @@ class DemoService:
     entre las distintas vistas (dashboard, analytics, data).
     """
 
+    platform = "demo"
+
     #: Credenciales ficticias — nunca se usan para llamadas reales
     credentials = WooCredentials(
         url="https://demo.woodash.local",

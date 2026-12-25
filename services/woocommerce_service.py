@@ -143,6 +143,7 @@ class WooCommerceService:
     _API_VERSION = "wc/v3"
     _TEST_ENDPOINT = "products"
     _DEFAULT_PER_PAGE = 100
+    platform = "woocommerce"
 
     def __init__(self, credentials: WooCredentials) -> None:
         """
@@ -192,11 +193,11 @@ class WooCommerceService:
                 body = response.text[:300] if response.text else ""
                 log.error(f"connect() FAILED {response.status_code}: {body}")
                 if response.status_code == 401:
-                    raise WooConnectionError("401")
+                    raise WooConnectionError("HTTP 401")
                 elif response.status_code == 403:
-                    raise WooConnectionError("403")
+                    raise WooConnectionError("HTTP 403")
                 elif response.status_code == 404:
-                    raise WooConnectionError("404")
+                    raise WooConnectionError("HTTP 404")
                 elif response.status_code >= 500:
                     raise WooConnectionError(str(response.status_code))
                 else:
