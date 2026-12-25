@@ -232,7 +232,7 @@
 > Objetivo: Reducir la fricción del onboarding — el usuario no tiene que escribir
 > las dos claves API a mano. WooCommerce genera un QR con el formato `ck_...|cs_...`.
 >
-> **Formato confirmado del QR de WooCommerce**: `ck_171288d2e85472c825e794c7c04cdbfed2785580|cs_cf359ff02f48a8d50ee1830281f6d7ef674d9f21`
+> **Formato confirmado del QR de WooCommerce**: `ck_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|cs_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
 > La URL de la tienda siempre la introduce el usuario manualmente (no viene en el QR).
 
 #### Flujo principal — cámara integrada _(bloqueado por Flet)_
